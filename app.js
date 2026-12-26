@@ -73,23 +73,53 @@ function roastLines(rows){
    return {name,joke,n:charges.length,value:sum(charges,t=>t.a)};
  }).filter(r=>r.n>=2).sort((x,y)=>y.value-x.value).slice(0,3);
 }
+let roastVersion=0;
 function showRoast(open){
+ const version=++roastVersion;
  const panel=$('roastText'),button=$('roastBtn');
  button.setAttribute('aria-expanded',String(open));
  button.textContent=open?'Hide roast':'🔥 Roast my year';
  panel.hidden=!open;
  panel.replaceChildren();
  if(!open)return;
- const count=new Set(V.T.map(t=>t.d.slice(0,7))).size;
- panel.append(mk('b','',(S.sample?'Sample · ':'')+year+' · '+count+' '+(count===1?'month':'months')+' with data'));
  const lines=roastLines(V.T);
- for(const r of lines){
-   const line=mk('p');
-   line.append(mk('strong','',r.name+' · '+cents(r.value)+' across '+r.n+' purchases. '),r.joke);
-   panel.append(line);
+ const stats=lines.map(r=>({category:r.name,dollars:Math.round(r.value),count:r.n}));
+ panel.append(mk('b','',(S.sample?'Sample · ':'')+year+' · Top repeat purchases'));
+ if(!stats.length){panel.append(mk('p','','No repeat purchases in the categories we roast.'));return}
+ for(const r of stats)panel.append(mk('p','aiInfo',r.category+' · '+usd(r.dollars)+' · '+r.count+' purchases'));
+ panel.append(mk('p','aiInfo','Rounded totals exclude refunds.'));
+ const result=mk('p','aiResult');
+ const local=()=>{result.textContent='On-device roast'+String.fromCharCode(10)+lines.map(r=>r.joke).join(' ')};
+ const origin=(window.ROAST_ORIGIN||'').trim().replace(/\/$/,'');
+ if(!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/i.test(origin)){
+   panel.append(mk('p','aiInfo','AI is not connected. Nothing was sent.'),result);local();return;
  }
- if(!lines.length)panel.append(mk('p','','You’re safe this time. No repeat purchases in the categories we roast.'));
- else panel.append(mk('p','','Purchase totals exclude refunds.'));
+ const tone=mk('select');tone.setAttribute('aria-label','Roast intensity');
+ for(const t of ['Mild','Medium','Savage'])tone.add(new Option(t,t));
+ tone.value='Medium';
+ const send=mk('button','','Send summary & roast me');
+ const stay=mk('button','','Keep it local');
+ const note=mk('p','aiInfo','Only if you choose Send, our Cloudflare Worker and Workers AI receive the categories, rounded amounts and counts above plus your tone. Cloudflare also receives connection details such as your IP. No statements, merchant names or individual purchases are sent.');
+ const key='actual-spend-roasts-'+new Date().toISOString().slice(0,10);
+ stay.onclick=local;
+ send.onclick=async()=>{
+   try{
+     const used=Number(localStorage.getItem(key)||0);
+     if(used>=3){local();result.prepend('Daily AI limit reached. ');return}
+     localStorage.setItem(key,String(used+1));
+   }catch{local();result.prepend('Browser storage unavailable. ');return}
+   send.disabled=stay.disabled=tone.disabled=true;
+   result.textContent='Writing your roast…';
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+   try{
+    const res=await fetch(origin+'/roast',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({stats,tone:tone.value})});
+    const data=await res.json();
+    if(!res.ok||typeof data.roast!=='string'||!data.roast.trim())throw Error();
+    if(version===roastVersion)result.textContent='AI roast · '+tone.value+String.fromCharCode(10)+data.roast;
+   }catch{local();result.prepend('AI unavailable. ')}
+   finally{clearTimeout(timer);send.disabled=stay.disabled=tone.disabled=false;send.textContent='Send again & roast me'}
+ };
+ panel.append(note,tone,send,stay,mk('p','aiInfo','Up to 3 AI attempts per browser per UTC day.'),result);
 }
 $('roastBtn').onclick=()=>showRoast($('roastText').hidden);
 $('tryRoast').onclick=()=>{
