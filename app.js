@@ -58,7 +58,55 @@ const BANKS=[['Chase','chase.com',['Sign in at chase.com and open your card','Pr
 let bank=0;function guide(){$('banks').replaceChildren(...BANKS.map((b,i)=>{const x=mk('button','',b[0]);x.setAttribute('aria-pressed',i===bank);x.onclick=()=>{bank=i;guide();$('banks').children[i].focus()};return x}));
  const b=BANKS[bank],l=mk('div'),o=mk('ol'),v=mk('div','look'),d=mk('div'),row=(p,q)=>{const s=mk('span','',p);s.append(mk('b','',q));d.append(s)};l.append(mk('h3','',bank===6?'At most banks':`From ${b[0]}`));for(const s of b[2]){const x=mk('li');x.append(mk('span','',s));o.append(x)}l.append(o);v.append(mk('p','','What to pick when you download'));row(...b[3]);row('Dates',b[4]||'January 1 to today');d.append(mk('em','','Download'));v.append(d);$('guide').replaceChildren(l,v)}
 // ---- first screen
-function hero(){know();const big=[...V.G].sort((a,b)=>b.v-a.v)[0];$('h1').textContent=V.T.length?`You spent ${usd(V.total)} in ${V.label}`:'Nothing here yet';const c=catTop(V.T.filter(t=>t.g===big.g));$('sub').textContent=V.T.length?S.sample?'Drop in your card files. Your own receipt prints in seconds.':`The biggest part went to ${big.g===5?'other costs':big.n.toLowerCase()}${c?', mostly '+c[0].toLowerCase():''}.`:'Add a card file to start.';$('stage').classList.toggle('sample',S.sample);$('paneh').textContent=S.sample?'Now see yours':'Where it went';$('oops').hidden=!errs.length;$('oops').textContent=errs.map(e=>`${e[0]} was not added. ${e[1]}`).join(' ');$('see').textContent=S.sample?'See a sample first':'See my spending';$('drop').querySelector('strong').textContent=S.sample?'Drop all your card files here':'Add more card files';$('change').classList.toggle('go',S.sample);$('change').textContent=S.sample?'Get started':'Add or change files';
+const jokes=[
+ ['Eating out','Your kitchen has requested a wellness check.'],
+ ['Subscriptions','Somewhere, a free trial is still celebrating its birthday.'],
+ ['Shopping','Your most committed relationship was with the tracking number.'],
+ ['Groceries','Those avocados had a three-minute window. Hope you were home.'],
+ ['Travel','Your suitcase had a better year than most of us.'],
+ ['Rides & parking','Even your car pays rent.'],
+ ['Fun & events','You really took “you only live once” as a budgeting strategy.']
+];
+function roastLines(rows){
+ return jokes.map(([name,joke])=>{
+   const charges=rows.filter(t=>t.c===name && t.a>0);
+   return {name,joke,n:charges.length,value:sum(charges,t=>t.a)};
+ }).filter(r=>r.n>=2).sort((x,y)=>y.value-x.value).slice(0,3);
+}
+function showRoast(open){
+ const panel=$('roastText'),button=$('roastBtn');
+ button.setAttribute('aria-expanded',String(open));
+ button.textContent=open?'Hide roast':'🔥 Roast my year';
+ panel.hidden=!open;
+ panel.replaceChildren();
+ if(!open)return;
+ const count=new Set(V.T.map(t=>t.d.slice(0,7))).size;
+ panel.append(mk('b','',(S.sample?'Sample · ':'')+year+' · '+count+' '+(count===1?'month':'months')+' with data'));
+ const lines=roastLines(V.T);
+ for(const r of lines){
+   const line=mk('p');
+   line.append(mk('strong','',r.name+' · '+cents(r.value)+' across '+r.n+' purchases. '),r.joke);
+   panel.append(line);
+ }
+ if(!lines.length)panel.append(mk('p','','You’re safe this time. No repeat purchases in the categories we roast.'));
+ else panel.append(mk('p','','Purchase totals exclude refunds.'));
+}
+$('roastBtn').onclick=()=>showRoast($('roastText').hidden);
+$('tryRoast').onclick=()=>{
+ addEventListener('hashchange',()=>requestAnimationFrame(()=>{$('roastBtn').focus({preventScroll:true});$('roastBox').scrollIntoView({block:'center'})}),{once:true});
+ showRoast(true);
+ go('spending');
+};
+function hero(){
+ $('tryRoast').textContent=S.sample?'🔥 Try a sample roast':'🔥 Roast my year';
+ $('roastBox').hidden=!V.T.length;
+ showRoast(!$('roastText').hidden && V.T.length>0);
+
+ $('demoNotice').hidden=!S.sample;
+ 
+ document.querySelector('.example').hidden=!S.sample;
+ document.querySelector('.open').style.gridTemplateColumns=S.sample?'':'1fr';
+know();const big=[...V.G].sort((a,b)=>b.v-a.v)[0];$('h1').textContent=V.T.length?`You spent ${usd(V.total)} in ${V.label}`:'Nothing here yet';const c=catTop(V.T.filter(t=>t.g===big.g));$('sub').textContent=V.T.length?S.sample?'Drop in your card files. Your own receipt prints in seconds.':`The biggest part went to ${big.g===5?'other costs':big.n.toLowerCase()}${c?', mostly '+c[0].toLowerCase():''}.`:'Add a card file to start.';$('stage').classList.toggle('sample',S.sample);$('paneh').textContent=S.sample?'Now see yours':'Where it went';$('oops').hidden=!errs.length;$('oops').textContent=errs.map(e=>`${e[0]} was not added. ${e[1]}`).join(' ');$('drop').querySelector('strong').textContent=S.sample?'Choose statements':'Add more card files';$('change').classList.toggle('go',S.sample);$('change').textContent=S.sample?'Get started':'Add or change files';
  const P=$('proof'),who=[...new Set(V.T.map(t=>t.who))].map(w=>({w,l:V.T.filter(t=>t.who===w)})).sort((a,b)=>sum(b.l,t=>t.a)-sum(a.l,t=>t.a));P.hidden=!who.length;P.replaceChildren();const line=(n,v,c,g)=>{const d=mk('div','ln num '+c),s=mk('span');if(g>=0){const u=mk('u');u.style.background=col(g);s.append(u)}s.append(n);d.append(s,mk('i'),mk('span','',cents(v)));P.append(d)};
  P.append(mk('h3','','Actual Spend'),mk('p','c',S.sample?`Sample receipt, ${V.label}`:`Your ${V.label} receipt`),mk('hr'),mk('p','c','You spent'),mk('p','huge num',cents(V.total)),mk('p','c',V.n>1?`about ${usd(V.n>2?V.typ:V.total/V.n)} ${V.n>2?'in a typical':'a'} month`:!V.done?`so far, through ${day(V.to)}`:V.prev?`${usd(Math.abs(V.total-V.prev))} ${V.total>V.prev?'more':'less'} than a typical month in ${year-1}`:`${V.T.length} purchases`),mk('hr'));
  for(const {w,l} of who){const back=-sum(l.filter(t=>t.a<0),t=>t.a);line(w,sum(l,t=>t.a),'card');P.append(mk('small','',`${l.length} ${w==='Cash'?l.length===1?'entry':'entries':l.length===1?'purchase':'purchases'}`+(back>0?`, ${cents(back)} refunded`:'')))}
