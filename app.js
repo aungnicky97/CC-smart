@@ -99,7 +99,9 @@ function showRoast(open){
  tone.value='Medium';
  const send=mk('button','','Send summary & roast me');
  const stay=mk('button','','Keep it local');
- const note=mk('p','aiInfo','Only if you choose Send, our Cloudflare Worker and Workers AI receive the categories, rounded amounts and counts above plus your tone. Cloudflare also receives connection details such as your IP. No statements, merchant names or individual purchases are sent.');
+ const note=mk('p','aiInfo','🔒 AI uses only your spending summary to generate your roast. Your statements stay on your device.');
+ const details=mk('details','aiInfo');
+ details.append(mk('summary','','How your data is used'),mk('p','aiInfo','Only if you choose Send, our Cloudflare Worker and Workers AI receive the categories, rounded amounts and counts above plus your tone. Cloudflare also receives connection details such as your IP. No statements, merchant names or individual purchases are sent.'));
  const key='actual-spend-roasts-'+new Date().toISOString().slice(0,10);
  stay.onclick=local;
  send.onclick=async()=>{
@@ -119,7 +121,7 @@ function showRoast(open){
    }catch{local();result.prepend('AI unavailable. ')}
    finally{clearTimeout(timer);send.disabled=stay.disabled=tone.disabled=false;send.textContent='Send again & roast me'}
  };
- panel.append(note,tone,send,stay,mk('p','aiInfo','Up to 3 AI attempts per browser per UTC day.'),result);
+ panel.append(note,details,tone,send,stay,mk('p','aiInfo','Up to 3 AI attempts per browser per UTC day.'),result);
 }
 $('roastBtn').onclick=()=>showRoast($('roastText').hidden);
 $('tryRoast').onclick=()=>{
