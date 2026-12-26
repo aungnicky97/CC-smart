@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidy Sum</title>
+<meta name="claude:search" content="Tidy Sum is a public web page where a person drops in credit and debit card files, adds cash, and sees where their money went. An intro page shows the path from no idea to very smart about spending. A second page shows monthly bars that open down to each purchase, recurring bills, large one-time costs, and a list of purchases to correct. Light green and white, serif headlines. Also called a spending tracker, budget tool or personal finance dashboard.">
+<meta name="description" content="Drop in your credit and debit card files, add cash, and see where your money went. No account and no bank login.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#17302a;--dim:#566b63;--line:#d9e6de;--soft:#f3faf5;--mint:#dcf2e3;--blue:#1b7a53;--link:#176b48;--g0:#4bb584;--g1:#6aa5d8;--g2:#f1c464;--g3:#ee9682;--g4:#a893d8;--g5:#a7b5ae}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:500;line-height:1.05;letter-spacing:-.015em;margin:0;text-wrap:balance}h2{font-size:clamp(30px,4.2vw,44px)}h3{font-size:17px;font-weight:600;margin:0 0 4px}p{margin:0}
+.band{padding:clamp(44px,6vw,88px) max(5vw,18px)}.in{max-width:1180px;margin:auto}.lead{color:var(--dim);font-size:17px;max-width:60ch;margin-top:12px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}a{color:var(--link)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:8px;font-weight:600;background:var(--blue);color:#fff}.btn:hover{background:#135f40}.btn.alt{background:none;border:1px solid var(--line);color:var(--ink)}.btn.alt:hover{border-color:currentColor}
+:focus-visible{outline:3px solid #17302a;outline-offset:2px}.num{font-variant-numeric:tabular-nums}
+input[type=text],input[type=search],input[type=number],select{height:46px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}label{font-size:14px;color:var(--dim);display:grid;gap:5px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+
+<style>
+.hero{background:var(--mint);padding:0 max(5vw,18px) clamp(36px,4vw,60px);transition:background .2s}.hero .in{max-width:1240px}
+nav{display:flex;align-items:center;gap:26px;padding:20px 0;font-size:15px}nav b{font:600 23px Spectral,Georgia,serif;margin-right:auto}nav a{color:var(--ink);text-decoration:none}nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.hero h1{font-size:clamp(38px,5.2vw,64px)}.hero .sub{font-size:18px;margin:16px 0 24px;max-width:44ch;color:#3b554b}
+.drop{display:grid;justify-items:start;gap:3px;width:100%;text-align:left;border:2px dashed var(--blue);border-radius:14px;padding:22px;transition:background .15s,color .15s;background:#fff}.drop:hover,.over .drop{background:var(--blue);color:#fff}.drop strong{font-size:20px}.drop span{font-size:15px;opacity:.86}.drop svg{width:30px;margin-bottom:8px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cash{background:#fff;border-radius:14px;margin-top:12px;padding:0 22px}.cash summary{padding:15px 0}.cash form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-bottom:20px}.cash .btn{grid-column:1/-1}input[type=date]{height:46px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+.after{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:15px}.after button,.after a{color:var(--link);text-decoration:underline;text-underline-offset:4px;min-height:32px}
+.cap{font-size:14px;color:#3b554b;margin-top:6px}
+.got summary{padding:9px 6px}.got{background:#fff;border-radius:12px;padding:6px 16px;margin-top:14px;font-size:15px}.got div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 0}.got div+div{border-top:1px solid var(--line)}.got input{height:34px;border-color:transparent;padding:0 6px;margin-left:-7px;font-weight:600;background:none}.got input:hover,.got input:focus{border-color:var(--blue)}.got small{font-size:13px;color:var(--dim);grid-column:1/-1}.got .bad{color:#b3180f}.got button{font-size:14px;color:var(--link);min-height:34px}
+[data-page]{display:none}body[data-at=intro] [data-page=intro],body[data-at=spending] [data-page=spending]{display:block}nav a[aria-current]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px;font-weight:600}nav b a{font:inherit}
+.open{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px clamp(28px,5vw,72px);align-items:center;padding:clamp(12px,2vw,28px) 0 clamp(18px,3vw,36px)}.open .sub{margin-bottom:0}.open .btn{margin-top:4px}
+.path{position:relative}.path svg{display:block;width:100%;height:auto;overflow:visible}.path .ln{fill:none;stroke:var(--blue);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:walk 2.2s ease-in-out both}@keyframes walk{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.stops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;margin:10px 0 0;padding:0}.stops li{padding:0 14px;text-align:center}.stops b{display:block;font:600 clamp(19px,2.2vw,25px)/1.15 Spectral,serif}.stops span{display:block;font-size:15px;color:#3b554b;margin-top:5px}
+.sumup{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:24px clamp(28px,5vw,72px);align-items:start;padding-top:clamp(12px,2vw,28px)}.sumup .drop{padding:16px 20px}.sumup .drop svg{width:24px;margin:0}
+.proof{background:#fff;border-radius:14px;padding:8px 20px 14px;margin-top:22px;max-width:560px}.proof div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.proof div:last-of-type{border:0;border-top:2px solid var(--ink);font-weight:600;margin-top:-1px}.proof span:last-child{font-weight:600}.proof small{display:block;font-size:14px;color:var(--dim);font-weight:400}.proof p{font-size:14px;color:var(--dim)}
+.demo{background:#fff;border-radius:10px;padding:12px 16px;margin-top:18px;font-weight:600;max-width:560px}
+@media(max-width:820px){.open,.sumup{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){nav{gap:16px;flex-wrap:wrap}nav b{width:100%}.stops{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:20px}.stops li{text-align:left;padding:0 0 0 22px;position:relative}.stops li::before{content:"";position:absolute;left:0;top:8px;width:11px;height:11px;border-radius:50%;background:var(--blue)}}
+</style>
+<header class="hero" id="top"><div class="in">
+<nav><b><a href="#intro">Tidy Sum</a></b><a href="#intro" data-nav="intro">Intro</a><a href="#spending" data-nav="spending">My spending</a></nav>
+<input type="file" id="file" multiple accept=".csv,.xlsx,.txt" hidden>
+<div data-page="intro"><div class="open"><div><h1>Get smart about your card spending</h1><p class="sub">No idea where it all goes? Drop in your card files and find out in seconds.</p></div>
+<div><button type="button" class="drop" id="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg><strong>Drop all your card files here</strong><span>Or press to choose. CSV or Excel, credit or debit.</span></button><div class="after"><a href="#spending">See a sample first</a></div></div></div>
+<div class="path"><svg viewBox="0 0 1200 400" role="img" aria-label="A tangled line that straightens out and climbs through four stages, from no idea to very smart about spending">
+<path class="ln" pathLength="1" d="M30 330C70 250 150 240 190 300S120 390 90 330 160 230 215 290 170 385 130 350 175 262 240 300C300 335 360 292 450 262S640 210 750 168 940 92 1050 62"/>
+<g class="art" fill="#fff" stroke="#a9d3ba" stroke-width="2">
+<g transform="translate(55 90)"><rect width="78" height="100" rx="8" transform="rotate(-11 39 50)"/><rect x="58" y="4" width="78" height="100" rx="8" transform="rotate(8 97 54)"/><rect x="112" y="-4" width="78" height="100" rx="8" transform="rotate(-5 151 46)"/><g stroke="none" fill="#17302a" font-family="Spectral,serif" font-weight="600" font-size="46" text-anchor="middle"><text x="38" y="68">?</text><text x="98" y="70">?</text><text x="151" y="62">?</text></g></g>
+<g transform="translate(350 70)"><rect width="200" height="130" rx="12"/><g stroke="none"><rect x="22" y="66" width="24" height="44" rx="4" fill="var(--g0)"/><rect x="55" y="46" width="24" height="64" rx="4" fill="var(--g1)"/><rect x="88" y="76" width="24" height="34" rx="4" fill="var(--g2)"/><rect x="121" y="56" width="24" height="54" rx="4" fill="var(--g4)"/><rect x="154" y="84" width="24" height="26" rx="4" fill="var(--g3)"/></g></g>
+<g transform="translate(650 -8)"><rect width="200" height="122" rx="12"/><g stroke="none"><rect x="20" y="24" width="150" height="15" rx="7" fill="var(--g4)"/><rect x="20" y="52" width="92" height="15" rx="7" fill="var(--g0)" opacity=".4"/><rect x="20" y="80" width="58" height="15" rx="7" fill="var(--g2)" opacity=".4"/></g><g fill="none" stroke="#17302a" stroke-width="6" stroke-linecap="round"><circle cx="152" cy="50" r="33"/><path d="m176 74 26 26"/></g></g>
+<g transform="translate(960 108)"><rect width="190" height="122" rx="12"/><g stroke="#1b7a53" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m22 32 8 8 15-16M22 66l8 8 15-16M22 100l8 8 15-16"/></g><g stroke="#a7b5ae" stroke-width="8" stroke-linecap="round"><path d="M64 33h98M64 67h72M64 101h86"/></g></g></g>
+<g fill="#fff" stroke="#1b7a53" stroke-width="5"><circle cx="150" cy="300" r="0"/><circle cx="450" cy="262" r="10"/><circle cx="750" cy="168" r="10"/></g><circle cx="1050" cy="62" r="15" fill="#1b7a53"/><circle cx="1050" cy="62" r="25" fill="none" stroke="#1b7a53" stroke-width="3" opacity=".4"/>
+</svg>
+<ol class="stops"><li><b>No idea</b><span>Purchases sit in different cards and nobody adds them up.</span></li><li><b>I can see it</b><span>Every card in one place, month by month.</span></li><li><b>I get it</b><span>You know which month was high, and exactly why.</span></li><li><b>Very smart</b><span>You watch the repeating bills and plan for the big costs.</span></li></ol></div>
+</div>
+<div data-page="spending"><div class="sumup"><div><h1 id="h1">You spent</h1><p class="sub" id="sub" style="margin-bottom:0"></p><p class="demo" id="demo" hidden>These are made-up sample numbers. Add a file to see yours.</p><div class="proof" id="proof"></div></div>
+<div><button type="button" class="drop" id="drop2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg><strong>Add card files</strong><span>CSV or Excel, as many as you like.</span></button>
+<details class="cash" id="cash"><summary>Add cash you spent</summary><form id="hand"><label for="hn">What was it<input type="text" id="hn" maxlength="30" required placeholder="Farmers market"></label><label for="ha">Amount<input type="number" id="ha" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00"></label><label for="hc">Category<select id="hc"></select></label><label for="hm">Date<input type="date" id="hm" required></label><button class="btn">Add cash</button></form></details>
+<div class="got" id="got" hidden aria-live="polite"></div><div class="after"><a href="#files" id="where">Where do I get the files?</a><button type="button" id="back" hidden>Clear everything</button></div></div></div></div>
+</div></header>
+<main><div data-page="spending">
+<style>
+.top{display:flex;flex-wrap:wrap;gap:16px 24px;justify-content:space-between;align-items:end;margin-bottom:28px}.top select{width:auto}
+.bars{display:flex;align-items:flex-end;gap:clamp(3px,1vw,14px);height:270px}.bars button{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;font-size:13px;color:var(--dim)}.bars i{display:block}.bars .s{border-radius:5px 5px 0 0;overflow:hidden;display:flex;flex-direction:column;gap:1px;margin:5px 0 8px;opacity:.38;transition:opacity .15s}.bars button:hover .s,.bars [aria-pressed=true] .s{opacity:1}.bars [aria-pressed=true]{color:var(--ink);font-weight:600}
+.pickers{display:flex;gap:10px}.detail{border-top:1px solid var(--line);padding-top:24px;margin-top:6px}.dh{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}.dh h3{font:500 clamp(26px,3vw,34px)/1.1 Spectral,serif;margin:0}.dh b{font:500 clamp(26px,3vw,34px)/1.1 Spectral,serif;margin-left:auto}.dn{color:var(--dim);margin-top:8px;max-width:70ch}
+.g{display:grid;grid-template-columns:150px minmax(0,1fr) 112px 20px;gap:16px;align-items:center;width:100%;min-height:58px;text-align:left;border-bottom:1px solid var(--line)}.g:hover{background:var(--soft)}.g>b{font-weight:600}.g>strong{font-weight:600;text-align:right;font-size:17px}.g svg{width:20px;fill:none;stroke:var(--dim);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.g .m i{display:block;height:12px;border-radius:6px;min-width:3px}.g .m small{display:block;font-size:13px;color:var(--dim);margin-top:4px}
+.bk{display:inline-flex;gap:6px;align-items:center;min-height:44px;font-weight:600;color:var(--link);margin:-10px 0 6px}.bk svg{width:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:30px clamp(28px,5vw,64px);margin-top:26px}.cats h4{display:flex;justify-content:space-between;gap:12px;font-size:17px;font-weight:600;margin:0;padding-bottom:8px;border-bottom:3px solid var(--c)}.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.it small{display:block;font-size:14px;color:var(--dim)}.it span:last-child{font-weight:500}.lk{min-height:44px;font-weight:600;color:var(--link)}
+.in1{animation:next .28s ease-out}.in0{animation:prev .28s ease-out}@keyframes next{from{transform:translateX(36px);opacity:0}}@keyframes prev{from{transform:translateX(-36px);opacity:0}}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--dim);margin-top:18px}.key i,.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}
+@media(max-width:560px){.bars{height:220px}.bars .t{font-size:0}.g{grid-template-columns:minmax(0,1fr) auto 18px;gap:4px 10px;padding:10px 0}.g .m{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band" id="months"><div class="in"><div class="top"><div><h2>Month by month</h2><p class="lead">Press a month, then a kind of spending, to see every dollar in it.</p></div><div class="pickers"><button type="button" class="btn alt" id="whole" aria-pressed="false">Whole year</button><select id="year" aria-label="Year"></select></div></div>
+<div id="bars" class="bars"></div><div id="detail" class="detail"></div></div></section>
+
+<style>
+#watch{background:var(--soft)}#watch .g:hover{background:var(--mint)}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,6vw,88px);align-items:start}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:34px}.tabs button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}.tabs button:hover{border-color:var(--blue)}.tabs [aria-selected=true]{background:var(--mint);border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}.tabs b{display:block;font-weight:600;font-size:17px}.tabs strong{display:block;font:500 clamp(27px,3.6vw,42px)/1.15 Spectral,serif;margin-top:4px}.tabs small{font-size:14px;color:var(--dim)}
+.g>b small{display:block;font-weight:400;font-size:13px;color:var(--dim)}.g>strong small{display:block;font-weight:400;font-size:13px;color:var(--dim)}#watch .g{grid-template-columns:200px minmax(0,1fr) 124px 20px;padding:8px 0}.up{color:#b0402c!important;font-weight:600}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){#watch .g{grid-template-columns:minmax(0,1fr) auto 18px;padding:10px 0}.tabs button{padding:14px}}
+</style>
+<section class="band" id="watch"><div class="in"><div class="top"><div><h2>Two things to keep an eye on</h2><p class="lead">Press a month to see its charges, or a name to see every charge from that place.</p></div><button type="button" class="btn alt" id="wwhole" aria-pressed="true">Whole year</button></div>
+<div class="tabs" role="tablist"><button type="button" role="tab" id="t-rec" aria-controls="wpanel"></button><button type="button" role="tab" id="t-one" aria-controls="wpanel"></button></div>
+<div id="wpanel" role="tabpanel"><div id="wbars" class="bars"></div><div id="wdetail" class="detail"></div></div></div></section>
+
+<style>
+.find{display:grid;grid-template-columns:minmax(0,1fr) 220px auto;gap:12px;margin:24px 0 10px}.row{display:grid;grid-template-columns:minmax(0,1fr) 210px 110px 44px;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.row .nm{height:34px;font-weight:600;border-color:transparent;padding:0 8px;margin-left:-9px;max-width:340px;background:none;text-overflow:ellipsis;opacity:1;color:var(--ink)}.row .nm:not(:disabled):hover,.row .nm:focus{border-color:var(--blue)}.row small{display:block}.row small{font-size:14px;color:var(--dim)}.row small em{font-style:normal;color:var(--ink);font-weight:600}.row>span{text-align:right;font-weight:600}.row select{height:44px;font-size:16px}.row button{width:44px;height:44px;border-radius:8px;color:var(--dim);font-size:22px}.row button:hover{background:var(--soft);color:var(--ink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+summary{cursor:pointer;font-weight:600;padding:14px 0}
+@media(max-width:700px){.find{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) auto 44px;gap:6px 10px}.row select{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band" id="list" hidden><div class="in"><div class="top" style="margin:0"><h2>Fix a purchase</h2><button type="button" class="btn alt" id="shut">Close</button></div><p class="lead">Change a name or category once and every purchase from that place follows.</p>
+<div class="find"><input type="search" id="q" placeholder="Find a purchase" aria-label="Find a purchase"><select id="grp" aria-label="Kind of spending"></select><button type="button" class="btn alt" id="look" aria-pressed="false">Needs a look</button></div>
+<div id="rows"></div><button type="button" class="btn alt" id="more" style="margin-top:18px">Show more</button>
+</div></section>
+
+</div>
+<div data-page="intro">
+<style>
+#files{background:var(--soft)}#files ol{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:34px}#files ol svg{width:100%;max-width:230px;height:120px;display:block;margin-bottom:16px}#files ol p{color:var(--dim)}
+</style>
+<section class="band" id="files"><div class="in"><h2>How to get your files</h2><p class="lead">The only real work is downloading the files. Do it on a computer if you can.</p>
+<ol><li><svg viewBox="0 0 230 120" aria-hidden="true"><rect x="2" y="8" width="150" height="104" rx="9" fill="var(--bg)" stroke="var(--line)" stroke-width="2"/><path d="M2 32h150" stroke="var(--line)" stroke-width="2"/><path d="M20 52h70M20 68h94M20 84h54" stroke="var(--g5)" stroke-width="6" stroke-linecap="round"/><rect x="112" y="62" width="108" height="40" rx="8" fill="var(--blue)"/><path d="M134 72v16m-6-6 6 6 6-6M128 93h12M154 82h48" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>Download from your bank</h3><p>Sign in on your bank's website and open the card or account. Look for Download or Export, then pick CSV or Excel and the whole year.</p></li>
+<li><svg viewBox="0 0 230 120" aria-hidden="true"><rect x="52" y="44" width="150" height="70" rx="10" fill="none" stroke="var(--g0)" stroke-width="2.5" stroke-dasharray="7 6"/><g stroke="var(--line)" stroke-width="2" fill="var(--bg)"><rect x="66" y="16" width="44" height="58" rx="5" transform="rotate(-9 88 45)"/><rect x="104" y="8" width="44" height="58" rx="5"/><rect x="144" y="16" width="44" height="58" rx="5" transform="rotate(9 166 45)"/></g><path d="M114 24h24M114 36h24M114 48h15" stroke="var(--g1)" stroke-width="5" stroke-linecap="round"/></svg><h3>Drop them all at once</h3><p>The page works out which file is which. Card payments and transfers are left out, so nothing counts twice.</p></li>
+<li><svg viewBox="0 0 230 120" aria-hidden="true"><path d="M8 18C90 18 90 14 150 14V52C90 52 90 58 8 58Z" fill="var(--g0)"/><path d="M8 60C90 60 90 60 150 60V80C90 80 90 82 8 82Z" fill="var(--g1)"/><path d="M8 84C90 84 90 88 150 88V106C90 106 90 102 8 102Z" fill="var(--g2)"/><path d="M164 33h52M164 70h38M164 97h44" stroke="var(--g5)" stroke-width="6" stroke-linecap="round"/></svg><h3>See it, then fix it</h3><p>Your picture appears right away. If a place landed in the wrong category, change it once and you are done.</p></li></ol></div></section>
+
+<style>
+#private{background:var(--mint)}#private .lead{color:#3b554b}.pts{display:grid;gap:18px;font-size:17px}.pts div{border-top:1px solid #a9d3ba;padding-top:14px}.pts p{color:#3b554b}#keepdev{width:22px;height:22px;accent-color:var(--blue);flex:none}.dev{display:flex;gap:12px;align-items:center;color:var(--ink);font-size:16px}
+footer{border-top:1px solid var(--line);padding:28px max(5vw,18px);font-size:14px;color:var(--dim)}footer .in{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:8px 8px 8px 18px;display:flex;gap:16px;align-items:center;max-width:calc(100vw - 32px);z-index:9;box-shadow:0 8px 30px #0005}#toast button{color:#a9e6c4;font-weight:600;min-height:44px;padding:0 12px}
+</style>
+<section class="band" id="private"><div class="in two"><div><h2>Your files stay on your device</h2><p class="lead">The page reads them right here in your browser. It never asks for a bank password, and it doesn't send your purchases anywhere.</p></div><div class="pts"><div><h3>Close the tab and it's gone</h3><p>Nothing is saved unless you choose to.</p></div><div><label class="dev" for="keepdev"><input type="checkbox" id="keepdev">Remember my numbers on this device</label><p style="margin-top:8px">Leave this off on a shared computer. To remove it, press Clear everything on My spending.</p></div></div></div></section>
+
+</div>
+
+</main>
+<footer><div class="in"><span>Tidy Sum</span><span>For information only, not financial advice.</span></div></footer>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+
+<script src="read.js"></script>
+<script src="app.js"></script>
+</body></html>
