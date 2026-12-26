@@ -56,7 +56,18 @@ input[type=text],input[type=search],input[type=number],select{height:46px;paddin
 #roastText{margin-top:14px;padding:18px;background:#fff8df;border-radius:16px;color:#17302a}
 #roastText p{margin:10px 0 0;font-size:17px;line-height:1.4}
 @media(max-width:650px){#curve .who{grid-template-columns:1fr}#curve .who li:nth-child(n){text-align:center}#curve .who span{margin-top:3px}}
-</style><style>#roastText button,#roastText select{border:1px solid #164935;border-radius:14px;padding:9px 12px;margin:10px 6px 0 0;background:white;color:#164935;font:inherit}#roastText button:first-of-type{background:#164935;color:white}#roastText button:disabled{opacity:.55}#roastText .aiResult{white-space:pre-wrap;overflow-wrap:anywhere}#roastText .aiInfo{font-size:15px}</style><style>#roastText details{margin:10px 0;font-size:15px}#roastText summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}</style></head><body>
+</style><style>#roastText button,#roastText select{border:1px solid #164935;border-radius:14px;padding:9px 12px;margin:10px 6px 0 0;background:white;color:#164935;font:inherit}#roastText button:first-of-type{background:#164935;color:white}#roastText button:disabled{opacity:.55}#roastText .aiResult{white-space:pre-wrap;overflow-wrap:anywhere}#roastText .aiInfo{font-size:15px}</style><style>#roastText details{margin:10px 0;font-size:15px}#roastText summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}</style><style>
+#checkDoc{width:min(92vw,760px);margin:auto;padding:24px;border:0;border-radius:20px;color:#163c32;max-height:88vh;overflow:auto;font:16px/1.45 system-ui}
+#checkDoc::backdrop{background:#102721aa}
+#checkDoc p,#checkDoc details{margin:12px 0}
+#checkDoc pre{white-space:pre-wrap;overflow:auto;max-height:180px;font-size:13px}
+#checkDoc section div{display:grid;grid-template-columns:24px 155px 1fr 115px;gap:6px;padding:6px 0}
+#checkDoc input{min-width:0;border:1px solid #aac4b8;border-radius:8px;padding:8px;font:inherit}
+#checkDoc small{grid-column:2/-1;color:#975100}
+#checkDoc footer{display:flex;justify-content:space-between;position:sticky;bottom:0;background:white;padding:8px}
+#checkDoc button{padding:10px;cursor:pointer}
+@media(max-width:620px){#checkDoc section div{grid-template-columns:22px 1fr 90px}#checkDoc input[placeholder=Merchant]{grid-column:2/4;grid-row:2}}
+</style></head><body>
 
 <style>
 .hero{overflow-x:clip;background:var(--mint);padding:0 max(5vw,18px) clamp(36px,4vw,60px);transition:background .2s}.hero .in{max-width:1240px}
@@ -94,9 +105,9 @@ nav{display:flex;align-items:center;gap:30px;padding:22px 0;font-size:18px;font-
 </style>
 <header class="hero" id="top"><div class="in">
 <nav><b><a href="#intro"><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M3 3h34v38l-5.7-4-5.7 4-5.6-4-5.6 4-5.7-4L3 41z" fill="#1b7a53"/><path d="M11 14h18M11 22h18" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M11 30h9" stroke="#a9e6c4" stroke-width="3.6" stroke-linecap="round"/></svg>Actual Spend</a></b><a href="#intro" data-nav="intro">Intro</a><a href="#spending" data-nav="spending">My spending</a><a href="#feedback" data-nav="feedback">Feedback</a></nav>
-<input type="file" id="file" multiple accept=".csv,.xlsx,.txt" hidden>
+<input type="file" id="file" multiple accept=".csv,.xlsx,.txt,.pdf,.jpg,.jpeg,.png,.webp" hidden>
 <div data-page="intro"><div class="open"><div><h1>Know where your money actually goes.</h1><p class="sub">See spending across all your credit and debit cards in one place.</p>
-<button type="button" class="drop" id="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg><strong>Choose statements</strong><span>or drop CSV or Excel files here</span></button><p class="trust">Files stay on your device. No bank login required.</p><details class="cash" id="cash"><summary>Add cash you spent</summary><form id="hand"><label for="hn">What was it<input type="text" id="hn" maxlength="30" required placeholder="Farmers market"></label><label for="ha">Amount<input type="number" id="ha" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00"></label><label for="hc">Category<select id="hc"></select></label><label for="hm">Date<input type="date" id="hm" required></label><button class="btn">Add cash</button></form></details>
+<button type="button" class="drop" id="drop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg><strong>Choose statements</strong><span>Drop CSV, Excel, PDF, JPG, PNG or WebP here</span></button><p class="trust">Files stay on your device. Scans and images need internet to load the reader.</p><details class="cash" id="cash"><summary>Add cash you spent</summary><form id="hand"><label for="hn">What was it<input type="text" id="hn" maxlength="30" required placeholder="Farmers market"></label><label for="ha">Amount<input type="number" id="ha" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00"></label><label for="hc">Category<select id="hc"></select></label><label for="hm">Date<input type="date" id="hm" required></label><button class="btn">Add cash</button></form></details>
 <div class="got" id="got" hidden aria-live="polite"></div>
 <div class="after"><a href="#files">Where do I get the files?</a><button type="button" id="back" hidden>Clear everything</button></div></div>
 <aside class="example"><div class="exrow">September spending <small>Example</small></div>
@@ -248,8 +259,8 @@ footer{border-top:1px solid var(--line);padding:28px max(5vw,18px);font-size:14p
  .g,#watch .g{grid-template-columns:minmax(0,1fr) auto 18px;gap:6px 8px;padding:14px 0}
  .g .m{grid-column:1/-1;grid-row:2}
 }
-</style><script src="read.js?v=7"></script>
-<script src="feedback.js?v=7"></script>
+</style><script src="read.js?v=14"></script>
+<script src="feedback.js?v=14"></script>
 <script src="roast-config.js"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body></html>
