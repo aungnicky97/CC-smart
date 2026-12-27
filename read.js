@@ -83,10 +83,10 @@ async function readPages(file,status){
     workerPath:base+'tesseract.js@5.1.1/dist/worker.min.js',
     corePath:base+'tesseract.js-core@5.1.1',
     langPath:base+'@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
-    errorHandler:()=>{}
+    errorHandler:e=>console.warn(String(e))
    })])
    return (await Promise.race([worker.recognize(canvas),timeout])).data.text
-  }catch{ocrReady=null;return '[Image recognition unavailable. Check your connection or enter rows manually.]'}
+  }catch(e){console.warn(String(e));ocrReady=null;return '[Image recognition unavailable. Check your connection or enter rows manually.]'}
  }
  try{
   if(!/\.pdf$/i.test(file.name)){
@@ -143,10 +143,32 @@ function candidates(text){
  }
  return rows.length?rows:receipt?[receipt]:[]
 }
+async function scanDoc(file,files,status){
+ const fingerprint=globalThis.crypto?.subtle ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).join('-') : null
+ if(fingerprint&&files.some(f=>f.fingerprint===fingerprint))throw Error('This file has already been imported. Your edits were kept.')
+ const pages=await readPages(file,status),known=new Map()
+ for(const f of files)for(const r of f.rows){const k=matchKey(r);known.set(k,(known.get(k)||0)+1)}
+ const rows=[],skipped=[]
+ let missing=0
+ for(const page of pages){
+  const hits=candidates(page)
+  if(!hits.length)missing++
+  for(const [d,t,a] of hits){
+   const [n,c]=sort(t,''),r={d,n,c,a},key=matchKey(r)
+   if(!d||!n||!Number.isFinite(a)||!a||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d){missing++;continue}
+   if(known.get(key)>0){skipped.push(r);known.set(key,known.get(key)-1)}else rows.push(r)
+  }
+ }
+ if(!rows.length)throw Error(skipped.length?'All detected purchases already appear in your files.':'No dated purchases found. Try a clearer image with dates and amounts, or a CSV.')
+ const ds=rows.map(r=>r.d).sort()
+ let who=file.name.slice(0,32),i=1
+ while(files.some(f=>f.who===who||f.src===who))who=file.name.slice(0,28)+' '+(++i)
+ return {name:file.name,who,bank:false,from:ds[0],to:ds.at(-1),rows,left:{},scan:true,missing,skipped,fingerprint}
+}
 async function reviewDoc(file,files){
- const box=document.createElement('dialog');box.setAttribute('aria-label','Review purchases')
+ const box=document.createElement('dialog');box.setAttribute('aria-label','Edit scanned purchases')
  box.id='checkDoc'
- box.innerHTML='<form><h2>Review purchases</h2><strong></strong><p>Check every amount and date. Missing years default to this year. Use negative amounts for refunds. Exclude payments and balances.</p><details><summary>See extracted text</summary><pre></pre></details><section></section><button type="button">+ Add a row</button><p role="status"></p><footer><button type="button">Cancel</button><button class="btn">Add selected</button></footer></form>'
+ box.innerHTML='<form><h2>Edit scanned purchases</h2><strong></strong><p>Check every amount and date. Missing years default to this year. Use negative amounts for refunds. Exclude payments and balances.</p><details><summary>See extracted text</summary><pre></pre></details><section></section><button type="button">+ Add a row</button><p role="status"></p><footer><button type="button">Cancel</button><button class="btn">Save changes</button></footer></form>'
  document.body.append(box)
  const q=s=>box.querySelector(s),status=q('[role=status]'),list=q('section')
  q('strong').textContent=file.name
@@ -156,15 +178,13 @@ async function reviewDoc(file,files){
  const result=new Promise(resolve=>box.onclose=()=>resolve(box.rows))
  q('footer button').onclick=()=>box.close()
  try{
- const pages=await readPages(file,status)
- if(!box.open)return null
- q('pre').textContent=pages.join('\n\n')
- const known=new Set(files.flatMap(f=>f.rows.map(r=>matchKey(r))))
+ q('details').hidden=true
+ const known=new Set()
  function update(){
   const seen=new Set(known),rows=[]
   for(const el of list.children){
    const [check,d,t,a]=el.querySelectorAll('input')
-   const [n,c]=sort(t.value.trim(),''),r={d:d.value,n,c,a:Number(a.value)}
+   const [n,c]=[t.value.trim(),sort(t.value.trim(),'')[1]],r={d:d.value,n,c,a:Number(a.value)}
    const key=matchKey(r),dup=seen.has(key)
    if(el.key!==key && (dup || el.key===undefined || el.duplicate)){check.checked=!dup;el.key=key}el.key=key;el.duplicate=dup;
    el.querySelector('small').textContent=dup?'Possible duplicate':''
@@ -181,13 +201,11 @@ async function reviewDoc(file,files){
   const [,d,t,a]=el.querySelectorAll('input')
   d.value=date;t.value=name;a.value=amount;list.append(el)
  }
- const rows=pages.flatMap(candidates)
- if(pages.some(p=>!candidates(p).length)) {
- q('details').open=true
- q('summary').textContent='Some entries may be missing. Review the text or add rows manually.'
- }
- if(!rows.length)add()
- rows.forEach(add);update();list.oninput=update
+ for(const r of file.rows)add([r.d,r.n,r.a])
+ update()
+ for(const e of list.children)e.querySelector('input').checked=true
+ for(const r of file.skipped||[]){add([r.d,r.n,r.a]);update();list.lastChild.querySelector('input').checked=false;list.lastChild.querySelector('small').textContent='Skipped match'}
+ update();list.oninput=update
  q('section + button').onclick=()=>{add();update();list.lastChild.querySelector('[type=date]').focus()}
  q('form').onsubmit=e=>{
   e.preventDefault()

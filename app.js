@@ -18,6 +18,88 @@ let S={...blank(),sample:true,files:sample(),hand:sampleCash()},year='',pick='',
 const KEY='tidysum';let keepOn=false;
 const persist=()=>{try{keepOn&&!S.sample?localStorage.setItem(KEY,JSON.stringify(S)):localStorage.removeItem(KEY);return true}catch{return false}};
 // ---- numbers
+function period(rows){
+ const m=[...new Set(rows.map(r=>r.d.slice(0,7)))].sort()
+ if(!m.length)return ''
+ const a=m[0],b=m.at(-1),y=a.slice(0,4),z=b.slice(0,4)
+ const num=v=>12*Number(v.slice(0,4))+Number(v.slice(5))
+ if(m.length!==num(b)-num(a)+1)return m.length+' selected months'+(y===z?' in '+y:' ('+y+'–'+z+')')
+ if(m.length===12&&y===z)return y
+ return (a===b?'':mon(a,'long')+(y===z?'':' '+y)+'–')+mon(b,'long')+' '+z
+}
+function exportControls(){
+ const wrap=$('receiptActions');wrap.replaceChildren()
+ if(!V.T.length)return
+ const button=(label,fn)=>{const el=mk('button','',label);el.onclick=fn;wrap.append(el)}
+ button('Share / save receipt',openExport)
+ for(const f of S.files.filter(f=>f.scan)){
+  button('Edit '+f.who,async()=>{
+   const edit=await reviewDoc(f,[])
+   if(edit)act(()=>{S.files=S.files.map(x=>x===f?{...x,rows:edit.rows,from:edit.from,to:edit.to,skipped:[],missing:0}:x)},'Updated purchases.')
+  })
+  if(f.missing||f.skipped?.length)wrap.append(mk('small','',(f.missing?'Some entries or pages could not be read. ':'')+(f.skipped?.length?f.skipped.length+' matching entries skipped.':'')+' Check '+f.who+'.'))
+ }
+}
+function openExport(){
+ const box=document.createElement('dialog');box.id='exportBox';box.setAttribute('aria-label','Share receipt')
+ box.innerHTML='<button style="float:right" id="dismiss">Close</button><h2>Share receipt</h2><label>Format <select id="format"><option value="1350">Post · 4:5</option><option value="1920">Story · 9:16</option></select></label><label><input type="checkbox" id="allDates"> Include all years</label><canvas width="1080" aria-label="Receipt preview"></canvas><label><input type="checkbox" id="amounts"> Show dollar amounts</label><label><input type="checkbox" id="shops"> Show top merchants</label><button class="primary" id="savePNG">Save PNG</button><button id="nativeShare">Share image</button><p role="status"></p>'
+ document.body.append(box);box.onclose=()=>box.remove();box.showModal()
+ const canvas=box.querySelector('canvas'),status=box.querySelector('p')
+ $('dismiss').onclick=()=>box.close()
+ $('allDates').parentElement.hidden=V.years.length<2
+ let file,rev=0
+ const save=()=>{if(!file)return;const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+ $('savePNG').onclick=save
+ $('nativeShare').onclick=async()=>{
+  if(!file)return
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}
+  status.textContent='Sharing unavailable here. Saving a PNG instead.';save()
+ }
+ function draw(){
+  const id=++rev,rows=$('allDates').checked?V.allRows:V.T,money=$('amounts').checked,shops=$('shops').checked
+  const H=canvas.height=+$('format').value,ctx=canvas.getContext('2d'),offset=(H-1350)/2
+  file=null;status.textContent='';$('savePNG').disabled=$('nativeShare').disabled=true
+  const ink='#123b32',green='#127453',paper='#fffdf4'
+  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+  function text(str,x,y,size,weight=600,color=ink,align='left',max=850){
+   ctx.font=weight+' '+size+'px Arial, sans-serif';ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(str,x,y,max)
+  }
+  rect(0,0,1080,H,ink);ctx.translate(0,offset)
+  rect(65,66,950,1210,paper)
+  for(let x=65;x<1015;x+=38){ctx.beginPath();ctx.arc(x+19,1276,11,0,Math.PI*2);ctx.fillStyle=ink;ctx.fill()}
+  text('ACTUAL SPEND',119,158,44,800)
+  text(S.sample?'SAMPLE':'RECEIPT',960,155,27,700,green,'right')
+  text(period(rows),119,230,42,500)
+  ctx.setLineDash([12,10]);ctx.strokeStyle='#86a394';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(119,272);ctx.lineTo(960,272);ctx.stroke()
+  const positive=rows.filter(t=>t.a>0),gross=sum(positive,t=>t.a)
+  text(money?cents(sum(rows,t=>t.a)):positive.length+' purchases',119,390,83,800)
+  text(money?'Net spending  /  USD':'Your spending mix',119,442,34,500,green)
+  const groups=GROUPS.map((name,i)=>({name,value:sum(positive.filter(t=>CATS[t.c]===i),t=>t.a)})).filter(x=>x.value).sort((a,b)=>b.value-a.value)
+  groups.forEach(({name,value},i)=>{
+   const y=530+i*Math.min(134,423/Math.max(1,groups.length-1))
+   text(name,119,y,34,600,ink,'left',570)
+   text(money?cents(value):(value/gross*100).toFixed(1)+'%',960,y,33,700,ink,'right',270)
+   rect(119,y+18,841,10,'#e5e9df');rect(119,y+18,841*value/gross,10,i?'#64a88c':'#e6ab2f')
+  })
+  text('Category breakdown excludes refunds.',119,1020,26,400)
+  if(shops){
+   const counts=new Map();for(const t of positive)counts.set(t.n,(counts.get(t.n)||0)+1)
+   text('Most purchases',119,1071,26,700,green)
+   text([...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('  ·  '),119,1117,33)
+  }
+  rect(119,1154,841,3,ink)
+  const url=location.protocol==='https:'?new URL('.',location.href).href:'https://aungnicky97.github.io/'
+  text(url,119,1220,31,600,green)
+  canvas.toBlob(blob=>{
+   if(id!==rev||!box.open)return
+   if(!blob){status.textContent='Could not create image.';return}
+   file=new File([blob],'Actual-Spend-'+H+'.png',{type:'image/png'})
+   $('savePNG').disabled=$('nativeShare').disabled=false
+  },'image/png')
+ }
+ box.onchange=draw;draw()
+}
+
 function work(){const seen={},tx=[],same=sameName(S.files.flatMap(f=>f.rows.map(r=>r.n)));for(const f of S.files)for(const r of f.rows){const b=[f.id,r.d,r.n,r.a].join('|'),n=seen[b]=(seen[b]||0)+1,key=b+'|'+n;if(!S.gone[key]){const w=same[r.n]||r.n;tx.push({...r,key,was:w,n:S.names[w]||w,to:f.to,who:f.who,c:S.rules[w]||r.c,ruled:!!S.rules[w]})}}
  for(const h of S.hand)tx.push({d:h.d||h.m+'-15',n:h.n,c:h.c,a:h.a,key:h.id,hand:h.id,who:'Cash',ruled:true});
  const ys={};for(const t of tx)ys[t.d.slice(0,4)]=(ys[t.d.slice(0,4)]||0)+1;const years=Object.keys(ys).sort();if(!ys[year])year=years.sort((a,b)=>ys[b]-ys[a])[0]||String(new Date().getFullYear());
@@ -37,7 +119,7 @@ function work(){const seen={},tx=[],same=sameName(S.files.flatMap(f=>f.rows.map(
   else if(l.length<=6&&!['Groceries','Gas'].includes(t.c))for(const x of l)if(x.a>=Math.max(100,typ*.05)&&!T.some(y=>y.was===x.was&&Math.abs(y.a+x.a)<.005))once.push(x)}
  if(few)rep.splice(0,99,...Object.values(P).filter(l=>l.length<=M.length&&(['Subscriptions','Phone & internet','Utilities','Rent','Fitness'].includes(l[0].c)||/insurance|geico|progressive|allstate|state farm/i.test(l[0].n))).map(l=>({k:l[0].was,n:l[0].n,c:l[0].c,g:l[0].g,l,mo:sum(l,x=>x.a)/l.length,flat:true,up:0,every:'',maybe:true})));if(few){const k=new Set(rep.map(x=>x.k));for(let i=once.length;i--;)if(k.has(once[i].was))once.splice(i,1)}
  const O={};for(const t of once)(O[t.was]??={k:t.was,n:t.n,c:t.c,g:t.g,l:[]}).l.push(t);const big=Object.values(O).map(x=>({...x,mo:sum(x.l,t=>t.a)}));rep.sort((a,b)=>b.mo-a.mo);big.sort((a,b)=>b.mo-a.mo);
- const fg=GROUPS.map((n,g)=>sum(full,m=>m.g[g])/(full.length||1));V={few,prev,label:M.length===1?mon(M[0].m,'long')+' '+year:year,done:M.length?whole(M[M.length-1].m):true,to:T.length?S.files.filter(f=>f.to.startsWith(year)).map(f=>f.to).sort().pop()||T[0].d:'',T,months,M,full,part,fg,avg:sum(full,m=>m.t)/(full.length||1),typ,rep,big,years:Object.keys(ys).filter(y=>ys[y]>2||y===year).sort(),total:sum(T,t=>t.a),n:months.length||1,G:GROUPS.map((n,g)=>({n,g,v:sum(T.filter(t=>t.g===g),t=>t.a)}))}}
+ const fg=GROUPS.map((n,g)=>sum(full,m=>m.g[g])/(full.length||1));V={few,prev,label:period(T)||year,done:M.length?whole(M[M.length-1].m):true,to:T.length?S.files.filter(f=>f.to.startsWith(year)).map(f=>f.to).sort().pop()||T[0].d:'',T,months,M,full,part,fg,avg:sum(full,m=>m.t)/(full.length||1),typ,rep,big,years:Object.keys(ys).sort(),allRows:tx,total:sum(T,t=>t.a),n:months.length||1,G:GROUPS.map((n,g)=>({n,g,v:sum(T.filter(t=>t.g===g),t=>t.a)}))}}
 const catTop=(l,no)=>{const o={};for(const t of l)if(t.c!==no)o[t.c]=(o[t.c]||0)+t.a;return Object.entries(o).sort((a,b)=>b[1]-a[1])[0]};
 // ---- three things worth knowing, each opens the place where it can be checked
 const from=(d,x)=>{const n=x.g===5?'other costs':x.n.toLowerCase();return Math.abs(x.d)>=Math.abs(d)*.5?`Mostly because of ${n}.`:`The biggest change was in ${n}.`},gap=m=>GROUPS.map((n,g)=>({n,g,d:m.g[g]-mid(V.full.map(x=>x.g[g]))})).sort((a,b)=>m.t<V.typ?a.d-b.d:b.d-a.d)[0];
@@ -78,7 +160,7 @@ function showRoast(open){
  const version=++roastVersion;
  const panel=$('roastText'),button=$('roastBtn');
  button.setAttribute('aria-expanded',String(open));
- button.textContent=open?'Hide roast':'🔥 Roast my year';
+ button.textContent=open?'Hide roast':'🔥 Roast my spending';
  panel.hidden=!open;
  panel.replaceChildren();
  if(!open)return;
@@ -97,11 +179,11 @@ function showRoast(open){
  const tone=mk('select');tone.setAttribute('aria-label','Roast intensity');
  for(const t of ['Mild','Medium','Savage'])tone.add(new Option(t,t));
  tone.value='Medium';
- const send=mk('button','','Send summary & roast me');
- const stay=mk('button','','Keep it local');
+ const send=mk('button','','Roast again');
+ const stay=mk('button','','Show local version');
  const note=mk('p','aiInfo','🔒 AI uses only your spending summary to generate your roast. Your statements stay on your device.');
  const details=mk('details','aiInfo');
- details.append(mk('summary','','How your data is used'),mk('p','aiInfo','Only if you choose Send, our Cloudflare Worker and Workers AI receive the categories, rounded amounts and counts above plus your tone. Cloudflare also receives connection details such as your IP. No statements, merchant names or individual purchases are sent.'));
+ details.append(mk('summary','','How your data is used'),mk('p','aiInfo','When you click Roast, our Cloudflare Worker and Workers AI receive the categories, rounded amounts and counts above plus your tone. Cloudflare also receives connection details such as your IP. No statements, merchant names or individual purchases are sent.'));
  const key='actual-spend-roasts-'+new Date().toISOString().slice(0,10);
  stay.onclick=local;
  send.onclick=async()=>{
@@ -119,9 +201,9 @@ function showRoast(open){
     if(!res.ok||typeof data.roast!=='string'||!data.roast.trim())throw Error();
     if(version===roastVersion)result.textContent='AI roast · '+tone.value+String.fromCharCode(10)+data.roast;
    }catch{local();result.prepend('AI unavailable. ')}
-   finally{clearTimeout(timer);send.disabled=stay.disabled=tone.disabled=false;send.textContent='Send again & roast me'}
+   finally{clearTimeout(timer);send.disabled=stay.disabled=tone.disabled=false;send.textContent='Roast again'}
  };
- panel.append(note,details,tone,send,stay,mk('p','aiInfo','Up to 3 AI attempts per browser per UTC day.'),result);
+ panel.append(result,tone,send,stay,mk('p','aiInfo','Up to 3 AI attempts per browser per UTC day.'),details);send.onclick();
 }
 $('roastBtn').onclick=()=>showRoast($('roastText').hidden);
 $('tryRoast').onclick=()=>{
@@ -130,9 +212,9 @@ $('tryRoast').onclick=()=>{
  go('spending');
 };
 function hero(){
- $('tryRoast').textContent=S.sample?'🔥 Try a sample roast':'🔥 Roast my year';
+ $('tryRoast').textContent=S.sample?'🔥 Try a sample roast':'🔥 Roast my spending';
  $('roastBox').hidden=!V.T.length;
- showRoast(!$('roastText').hidden && V.T.length>0);
+ showRoast(false);
 
  $('demoNotice').hidden=!S.sample;
  
@@ -142,7 +224,7 @@ know();const big=[...V.G].sort((a,b)=>b.v-a.v)[0];$('h1').textContent=V.T.length
  const P=$('proof'),who=[...new Set(V.T.map(t=>t.who))].map(w=>({w,l:V.T.filter(t=>t.who===w)})).sort((a,b)=>sum(b.l,t=>t.a)-sum(a.l,t=>t.a));P.hidden=!who.length;P.replaceChildren();const line=(n,v,c,g)=>{const d=mk('div','ln num '+c),s=mk('span');if(g>=0){const u=mk('u');u.style.background=col(g);s.append(u)}s.append(n);d.append(s,mk('i'),mk('span','',cents(v)));P.append(d)};
  P.append(mk('h3','','Actual Spend'),mk('p','c',S.sample?`Sample receipt, ${V.label}`:`Your ${V.label} receipt`),mk('hr'),mk('p','c','You spent'),mk('p','huge num',cents(V.total)),mk('p','c',V.n>1?`about ${usd(V.n>2?V.typ:V.total/V.n)} ${V.n>2?'in a typical':'a'} month`:!V.done?`so far, through ${day(V.to)}`:V.prev?`${usd(Math.abs(V.total-V.prev))} ${V.total>V.prev?'more':'less'} than a typical month in ${year-1}`:`${V.T.length} purchases`),mk('hr'));
  for(const {w,l} of who){const back=-sum(l.filter(t=>t.a<0),t=>t.a);line(w,sum(l,t=>t.a),'card');P.append(mk('small','',`${l.length} ${w==='Cash'?l.length===1?'entry':'entries':l.length===1?'purchase':'purchases'}`+(back>0?`, ${cents(back)} refunded`:'')))}
- P.append(mk('hr'));for(const g of [...V.G].filter(g=>Math.abs(g.v)>=.005).sort((x,y)=>y.v-x.v))line(g.n,g.v,'cat',g.g);P.append(mk('hr'),mk('p','c','Paid by card or cash only'));const N='http://www.w3.org/2000/svg',bc=document.createElementNS(N,'svg');bc.setAttribute('viewBox','0 0 120 30');bc.setAttribute('preserveAspectRatio','none');bc.setAttribute('aria-hidden','true');for(let x=0,i=0;x<119;i++){const w=[1,2,1,3,1,1,2][i*5%7],r=document.createElementNS(N,'rect');r.setAttribute('x',x);r.setAttribute('width',w);r.setAttribute('height',30);r.setAttribute('fill','#17302a');bc.append(r);x+=w+[1,2,1,1,3][i%5]}P.append(bc);
+ P.append(mk('hr'));for(const g of [...V.G].filter(g=>Math.abs(g.v)>=.005).sort((x,y)=>y.v-x.v))line(g.n,g.v,'cat',g.g);P.append(mk('hr'),mk('p','c','Paid by card or cash only'));const N='http://www.w3.org/2000/svg',bc=document.createElementNS(N,'svg');bc.setAttribute('viewBox','0 0 120 30');bc.setAttribute('preserveAspectRatio','none');bc.setAttribute('aria-hidden','true');for(let x=0,i=0;x<119;i++){const w=[1,2,1,3,1,1,2][i*5%7],r=document.createElementNS(N,'rect');r.setAttribute('x',x);r.setAttribute('width',w);r.setAttribute('height',30);r.setAttribute('fill','#17302a');bc.append(r);x+=w+[1,2,1,1,3][i%5]}P.append(bc);exportControls();
  $('back').hidden=S.sample;const g=$('got');g.replaceChildren();g.hidden=!errs.length&&(S.sample||!S.files.length);const fl=mk('details'),was=g.dataset.open==='1';fl.open=was;fl.ontoggle=()=>g.dataset.open=fl.open?'1':'';fl.append(mk('summary','',`Rename or remove a file (${S.files.length})`));if(!S.sample&&S.files.length)g.append(fl);if(!S.sample)for(const f of S.files){const d=mk('div'),i=mk('input'),b=mk('button','','Remove'),n=sum(Object.values(f.left));i.type='text';i.value=f.who;i.id='who-'+f.id;i.maxLength=22;i.setAttribute('aria-label','Name of this account');i.onchange=()=>act(()=>{f.who=i.value.trim()||f.who});b.setAttribute('aria-label','Remove '+f.who);b.onclick=()=>act(()=>{S.files=S.files.filter(x=>x.id!==f.id)},`Removed ${f.who}.`);
    const s=mk('small','',`${f.bank?'Debit card':'Credit card'}, ${f.rows.length} ${f.rows.length===1?'purchase':'purchases'}, ${day(f.from)}${f.from.slice(0,4)===f.to.slice(0,4)?'':', '+f.from.slice(0,4)} to ${day(f.to)}, ${f.to.slice(0,4)}`+(n?`. Left out ${n}: ${Object.keys(f.left).join(', ')}.`:''));d.append(i,b,s);fl.append(d)}
  for(const e of errs){const d=mk('div');d.append(mk('b','',e[0]),mk('span'),mk('small','bad',e[1]));g.append(d)}}
@@ -202,7 +284,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),dim=$('dim');for(let i=0;i<5;i++
 const apart=(r,files)=>{const id=x=>x.d+x.n+x.a,name=r.who;for(let k=2;k<9;k++){const f=files.find(x=>(x.src||x.who)===r.who||x.who===r.who);if(!f)return;const A=f.rows.filter(x=>x.d>=r.from&&x.d<=r.to),S=new Set(A.map(id)),B=r.rows.filter(x=>x.d>=f.from&&x.d<=f.to),both=B.filter(x=>S.has(id(x))).length;if(Math.min(A.length,B.length)<3||both>=Math.min(A.length,B.length)*.3)return;r.who=`${name} ${k}`}};
 
 let busy=false;async function take(list){if(!list.length||busy)return;busy=true;const was=S,next=S.sample?blank():{...S,files:[...S.files]},ul=dim.querySelector('ul'),many=list.length>8,li=(many?[{name:`${list.length} files`}]:list).map(f=>{const l=mk('li','',f.name);return l});ul.replaceChildren(...li);errs=[];$('toast').hidden=true;dim.classList.add('on');let n=0;const news={};await wait(450);
- for(const [k,f] of list.entries()){try{const r=/\.(pdf|png|jpe?g|webp)$/i.test(f.name)?await reviewDoc(f,next.files):await readFile(f);if(!r)continue;for(const x of r.rows){const y=x.d.slice(0,4);news[y]=(news[y]||0)+1}apart(r,next.files);const i=next.files.findIndex(x=>x.who===r.who||x.src===r.who),old=i>=0?next.files[i]:null;if(old){const keep=old.rows.filter(x=>x.d<r.from||x.d>r.to);next.files[i]={...old,rows:[...keep,...r.rows],from:old.from<r.from?old.from:r.from,to:old.to>r.to?old.to:r.to,left:r.left}}else next.files.push({...r,src:r.who,id:'f'+Date.now().toString(36)+n});n++;if(!many)li[k].className='ok'}catch(e){errs.push([f.name,/[A-Z].*\.$/.test(e.message||'')&&!/undefined|null/.test(e.message)?e.message:"This file couldn't be read. Try the CSV version."]);if(!many)li[k].className='no'}if(!many)await wait(220)}
+ for(const [k,f] of list.entries()){try{const r=/\.(pdf|png|jpe?g|webp)$/i.test(f.name)?await scanDoc(f,next.files,li[k]||li[0]):await readFile(f);if(!r)continue;for(const x of r.rows){const y=x.d.slice(0,4);news[y]=(news[y]||0)+1}apart(r,next.files);const i=next.files.findIndex(x=>x.who===r.who||x.src===r.who),old=i>=0?next.files[i]:null;if(old){const keep=old.rows.filter(x=>x.d<r.from||x.d>r.to);next.files[i]={...old,rows:[...keep,...r.rows],from:old.from<r.from?old.from:r.from,to:old.to>r.to?old.to:r.to,left:r.left}}else next.files.push({...r,src:r.who,id:'f'+Date.now().toString(36)+n});n++;if(!many)li[k].className='ok'}catch(e){errs.push([f.name,/[A-Z].*\.$/.test(e.message||'')&&!/undefined|null/.test(e.message)?e.message:"This file couldn't be read. Try the CSV version."]);if(!many)li[k].className='no'}if(!many)await wait(220)}
  if(many)li[0].className='ok';await wait(500);busy=false;if(n){last=was;S=next;year=Object.keys(news).sort((a,b)=>news[b]-news[a]||b-a)[0]||'';pick='';og=-1;wp='all';wk='';grp='';look=false;shown=10;persist();all();go('spending');print();tell(`Added ${n} ${n>1?'files':'file'}.`,true)}else{hero();go('intro')}
  dim.classList.remove('on')}
 $('drop').onclick=()=>$('file').click();$('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
