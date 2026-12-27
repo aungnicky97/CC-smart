@@ -64,11 +64,11 @@ function openExport(){
  $('allDates').parentElement.hidden=V.years.length<2
  $('include').checked=canRoast;$('include').parentElement.hidden=!canRoast
  let file,rev=0
- const save=()=>{if(!file)return;const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+ const save=()=>{if(!file)return;track('shared-receipt');const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
  $('savePNG').onclick=save
  $('nativeShare').onclick=async()=>{
   if(!file)return
-  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}
+  try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});track('shared-receipt');return}}catch(e){if(e.name==='AbortError')return}
   status.textContent='Sharing unavailable here. Saving a PNG instead.';save()
  }
  function draw(){
@@ -113,7 +113,7 @@ function openExport(){
    const counts=new Map();for(const t of positive)counts.set(t.n,(counts.get(t.n)||0)+1)
    text([...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('  ·  '),540,1130,34,600,ink,'center')
   }
-  text(location.protocol==='https:'?new URL('.',location.href).href.slice(8):'aungnicky97.github.io/CC-smart/',540,1215,30,600,green,'center')
+  text(location.protocol==='https:'?new URL('.',location.href).host+new URL('.',location.href).pathname.replace(/^\/$/,''):'actualspend.com',540,1215,30,600,green,'center')
   canvas.toBlob(blob=>{
    if(id!==rev||!box.open)return
    if(!blob){status.textContent='Could not create image.';return}
@@ -212,6 +212,7 @@ function overview(){
 }
 const headlines={'Eating out':'Your kitchen has officially retired.','Groceries':'Your fridge has a fan club.','Subscriptions':'Your free trials grew up.','Travel':'Your suitcase pays rent.','Shopping':'Your doorbell needs a vacation.','Rides & parking':'Your car has a chauffeur.','Fun & events':'Your weekends have a payroll.'}
 $('roastBtn').onclick=()=>{
+ track(S.sample?'roasted-sample':'roasted-own')
  const lines=roastLines(V.T)
  let turn=(lastRoast?.turn??-1)+1
  const key=stateKey(),dialog=document.createElement('dialog')
@@ -331,7 +332,7 @@ $('toast').lastChild.onclick=()=>{if(last){S=last;last=null;persist();all();tell
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),dim=$('dim');for(let i=0;i<5;i++){const b=mk('i');b.style.cssText=`background:var(--g${i});animation-delay:${-i*.27}s`;dim.querySelector('.load').append(b)}
 let busy=false;async function take(list){if(!list.length||busy)return;busy=true;const was=S,next=S.sample?blank():{...S,files:[...S.files]},ul=dim.querySelector('ul'),many=list.length>8,li=(many?[{name:`${list.length} files`}]:list).map(f=>{const l=mk('li','',f.name);return l});ul.replaceChildren(...li);errs=[];$('toast').hidden=true;dim.classList.add('on');let n=0;const news={};await wait(120);
  for(const [k,f] of list.entries()){try{const r=/\.(pdf|png|jpe?g|webp)$/i.test(f.name)?await scanDoc(f,next.files,li[k]||li[0]):await readFile(f);if(!r)continue;for(const x of r.rows){const y=x.d.slice(0,4);news[y]=(news[y]||0)+1}const it={...r,id:'f'+Date.now().toString(36)+n};if(r.scan)next.files.push({...it,src:r.who});else join(next.files,it);n++;if(!many)li[k].className='ok'}catch(e){errs.push([f.name,/[A-Z].*\.$/.test(e.message||'')&&!/undefined|null/.test(e.message)?e.message:"This file couldn't be read. Try the CSV version."]);if(!many)li[k].className='no'}if(!many)await wait(60)}
- if(many)li[0].className='ok';await wait(200);busy=false;if(n){last=was;S=next;year=Object.keys(news).sort((a,b)=>news[b]-news[a]||b-a)[0]||'';pick='';og=-1;wp='all';wk='';grp='';look=false;shown=10;persist();all();go('spending');print();tell(`Added ${n} ${n>1?'files':'file'}.`,true)}else{hero();if(S.sample)go('intro');$(S.sample?'fail':'oops').scrollIntoView({block:'center'})}
+ if(many)li[0].className='ok';await wait(200);busy=false;if(errs.length)track('file-failed');if(n){track('got-own-receipt');last=was;S=next;year=Object.keys(news).sort((a,b)=>news[b]-news[a]||b-a)[0]||'';pick='';og=-1;wp='all';wk='';grp='';look=false;shown=10;persist();all();go('spending');print();tell(`Added ${n} ${n>1?'files':'file'}.`,true)}else{hero();if(S.sample)go('intro');$(S.sample?'fail':'oops').scrollIntoView({block:'center'})}
  dim.classList.remove('on')}
 for(const id of ['drop','change','useOwn'])$(id).onclick=()=>$('file').click();$('manageFiles').onclick=()=>{$('got').dataset.open='1';hero();go('intro');$('got').scrollIntoView({block:'center'})};$('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
 let depth=0;const isFile=e=>[...(e.dataTransfer?.types||[])].includes('Files'),off=()=>{depth=0;document.body.classList.remove('over')};
@@ -341,11 +342,11 @@ $('year').onchange=$('year2').onchange=e=>{const top=e.target.id==='year2';year=
 $('whole').onclick=()=>show('all',og);
 let ready=false,rt;const cue=()=>$('down').classList.toggle('on',ready&&document.body.dataset.at==='spending'&&V.T.length>0&&$('months').getBoundingClientRect().top>innerHeight-90);addEventListener('scroll',cue,{passive:true});addEventListener('resize',cue);$('down').onclick=()=>{const m=$('months');m.tabIndex=-1;m.style.outline='none';m.focus({preventScroll:true});m.scrollIntoView()};
 const print=()=>{const p=$('proof');p.classList.remove('print');void p.offsetWidth;p.classList.add('print');const s=$('stage'),l=s.firstElementChild;s.classList.remove('duo');s.style.setProperty('--mid',Math.max(0,(s.clientWidth-l.offsetWidth)/2)+'px');void s.offsetWidth;s.classList.add('duo');ready=false;cue();clearTimeout(rt);rt=setTimeout(()=>{ready=true;cue()},1500)};const go=p=>{if(location.hash==='#'+p)route();else location.hash=p};
-function route(){const id=location.hash.slice(1),p=id==='spending'||id==='feedback'?id:'intro',was=document.body.dataset.at;document.body.dataset.at=p;cue();for(const l of document.querySelectorAll('[data-nav]'))l.dataset.nav===p?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');if(p==='spending'&&was!==p&&V.T){months();watch();print()}if(id==='files')$('files').scrollIntoView();else scrollTo({top:0,behavior:'instant'})}
+function route(){const id=location.hash.slice(1),p=id==='spending'||id==='feedback'?id:'intro',was=document.body.dataset.at;document.body.dataset.at=p;if(was!==p)track('/'+p,false);if(p==='spending'&&S.sample)track('saw-sample');if(id==='files')track('opened-bank-steps');cue();for(const l of document.querySelectorAll('[data-nav]'))l.dataset.nav===p?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');if(p==='spending'&&was!==p&&V.T){months();watch();print()}if(id==='files')$('files').scrollIntoView();else scrollTo({top:0,behavior:'instant'})}
 addEventListener('hashchange',route);const fixer=()=>{$('list').hidden=false;$('list').scrollIntoView()};$('shut').onclick=()=>{$('list').hidden=true;$('watch').scrollIntoView({block:'end'})};
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};$('hm').value=today();$('hn').onchange=()=>{const v=$('hn').value.trim();if(v){const c=sort(v,'')[1];$('hc').value=[...$('hc').options].some(o=>o.value===c)?c:'Not sorted'}};
 $('hand').onsubmit=e=>{e.preventDefault();const n=$('hn').value.trim(),a=Math.round(+$('ha').value*100)/100,d=$('hm').value;if(!n||!(a>0)||!d)return;const h={id:'h'+Date.now(),n,c:$('hc').value,a,d};act(()=>{if(S.sample){S=blank();pick='';og=-1;wp='all';wk=''}S.hand=[...S.hand,h];year=d.slice(0,4)},`Added ${n}, ${cents(a)} in cash.`);$('hn').value=$('ha').value='';$('hn').focus()};
-$('keepdev').onchange=e=>{keepOn=e.target.checked;if(!persist()){keepOn=e.target.checked=false;tell("This browser doesn't allow saving here.")}else tell(keepOn?S.sample?'Your numbers will be remembered once you add a file.':'Remembered on this device.':'Not saved on this device anymore.')};
+$('keepdev').onchange=e=>{keepOn=e.target.checked;if(keepOn)track('remembered');if(!persist()){keepOn=e.target.checked=false;tell("This browser doesn't allow saving here.")}else tell(keepOn?S.sample?'Your numbers will be remembered once you add a file.':'Remembered on this device.':'Not saved on this device anymore.')};
 let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;months();watch()}});
 $('keep').onclick=()=>{$('keepdev').checked=true;$('keepdev').onchange({target:$('keepdev')});hero()};
 $('mobileJump').onclick=()=>$('down').click();
