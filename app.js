@@ -31,7 +31,7 @@ function exportControls(){
  const wrap=$('receiptActions');wrap.replaceChildren()
  if(!V.T.length)return
  const button=(label,fn)=>{const el=mk('button','',label);el.onclick=fn;wrap.append(el)}
- button('Share / save receipt',openExport)
+ button('Share receipt',openExport)
  for(const f of S.files.filter(f=>f.scan)){
   button('Edit '+f.who,async()=>{
    const edit=await reviewDoc(f,[])
@@ -42,11 +42,17 @@ function exportControls(){
 }
 function openExport(){
  const box=document.createElement('dialog');box.id='exportBox';box.setAttribute('aria-label','Share receipt')
- box.innerHTML='<button style="float:right" id="dismiss">Close</button><h2>Share receipt</h2><label>Format <select id="format"><option value="1350">Post · 4:5</option><option value="1920">Story · 9:16</option></select></label><label><input type="checkbox" id="allDates"> Include all years</label><canvas width="1080" aria-label="Receipt preview"></canvas><label><input type="checkbox" id="amounts"> Show dollar amounts</label><label><input type="checkbox" id="shops"> Show top merchants</label><button class="primary" id="savePNG">Save PNG</button><button id="nativeShare">Share image</button><p role="status"></p>'
+ box.className='modal'
+ box.innerHTML='<button class="closeX" id="dismiss" aria-label="Close">×</button><h2>Share receipt</h2><div class="seg"><button aria-pressed="true">Post · 4:5</button><button aria-pressed="false">Story · 9:16</button></div><canvas width="1080" aria-label="Receipt preview"></canvas><label>Include roast<input type="checkbox" id="include"></label><label>Show dollar amounts<input type="checkbox" id="amounts"></label><label>Show merchant names<input type="checkbox" id="shops"></label><label>Include all years<input type="checkbox" id="allDates"></label><div class="pair"><button id="savePNG">Save PNG</button><button id="nativeShare">Share</button></div><p role="status"></p>'
+ let height=1350
+ const canRoast=lastRoast?.key===stateKey()
+ const tabs=box.querySelectorAll('.seg button')
+ tabs.forEach((t,i)=>t.onclick=()=>{height=i?1920:1350;tabs.forEach(x=>x.setAttribute('aria-pressed',x===t));draw()})
  document.body.append(box);box.onclose=()=>box.remove();box.showModal()
  const canvas=box.querySelector('canvas'),status=box.querySelector('p')
  $('dismiss').onclick=()=>box.close()
  $('allDates').parentElement.hidden=V.years.length<2
+ $('include').checked=canRoast;$('include').parentElement.hidden=!canRoast
  let file,rev=0
  const save=()=>{if(!file)return;const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
  $('savePNG').onclick=save
@@ -57,7 +63,7 @@ function openExport(){
  }
  function draw(){
   const id=++rev,rows=$('allDates').checked?V.allRows:V.T,money=$('amounts').checked,shops=$('shops').checked
-  const H=canvas.height=+$('format').value,ctx=canvas.getContext('2d'),offset=(H-1350)/2
+  const H=canvas.height=height,ctx=canvas.getContext('2d'),offset=(H-1350)/2
   file=null;status.textContent='';$('savePNG').disabled=$('nativeShare').disabled=true
   const ink='#123b32',green='#127453',paper='#fffdf4'
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
@@ -67,29 +73,37 @@ function openExport(){
   rect(0,0,1080,H,ink);ctx.translate(0,offset)
   rect(65,66,950,1210,paper)
   for(let x=65;x<1015;x+=38){ctx.beginPath();ctx.arc(x+19,1276,11,0,Math.PI*2);ctx.fillStyle=ink;ctx.fill()}
-  text('ACTUAL SPEND',119,158,44,800)
-  text(S.sample?'SAMPLE':'RECEIPT',960,155,27,700,green,'right')
-  text(period(rows),119,230,42,500)
-  ctx.setLineDash([12,10]);ctx.strokeStyle='#86a394';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(119,272);ctx.lineTo(960,272);ctx.stroke()
+  const show=canRoast&&$('include').checked&&!$('allDates').checked
+  $('include').disabled=$('allDates').checked
+  function center(str,y,size,italic=false){
+   ctx.textAlign='center';ctx.fillStyle=ink;ctx.font=(italic?'italic ':'')+'bold '+size+'px Georgia,serif';ctx.fillText(str,540,y,835)
+  }
+  center('Actual Spend',164,66)
+  text((S.sample?'Sample · ':'')+period(rows),540,222,35,500,green,'center')
   const positive=rows.filter(t=>t.a>0),gross=sum(positive,t=>t.a)
-  text(money?cents(sum(rows,t=>t.a)):positive.length+' purchases',119,390,83,800)
-  text(money?'Net spending  /  USD':'Your spending mix',119,442,34,500,green)
+  if(show){
+   const parts=lastRoast.title.split(' '),n=Math.ceil(parts.length/2)
+   center(parts.slice(0,n).join(' '),335,78)
+   const end=parts.slice(n).join(' ')
+   ctx.font='italic bold 78px Georgia,serif'
+   const w=Math.min(840,ctx.measureText(end).width+20)
+   rect(540-w/2,371,w,56,'#ffcf52');center(end,420,78,true)
+  }else center(money?cents(sum(rows,t=>t.a)):positive.length+' purchases',367,86)
+  if(show&&money)text(cents(sum(rows,t=>t.a))+' net',540,479,35,600,green,'center')
+  for(let x=119;x<958;x+=30)rect(x,508,17,3,green)
   const groups=GROUPS.map((name,i)=>({name,value:sum(positive.filter(t=>CATS[t.c]===i),t=>t.a)})).filter(x=>x.value).sort((a,b)=>b.value-a.value)
   groups.forEach(({name,value},i)=>{
-   const y=530+i*Math.min(134,423/Math.max(1,groups.length-1))
-   text(name,119,y,34,600,ink,'left',570)
-   text(money?cents(value):(value/gross*100).toFixed(1)+'%',960,y,33,700,ink,'right',270)
-   rect(119,y+18,841,10,'#e5e9df');rect(119,y+18,841*value/gross,10,i?'#64a88c':'#e6ab2f')
+   const y=576+i*Math.min(147,417/Math.max(1,groups.length-1))
+   text(name,119,y,35,600,ink,'left',540)
+   text(money?cents(value):(value/gross*100).toFixed(1)+'%',960,y,34,700,ink,'right',290)
+   rect(119,y+17,841,13,'#e5e9df');rect(119,y+17,841*value/gross,13,i?'#459a70':'#e6ab2f')
   })
-  text('Category breakdown excludes refunds.',119,1020,26,400)
+  text('Purchase categories before refunds',540,1070,26,400,green,'center')
   if(shops){
    const counts=new Map();for(const t of positive)counts.set(t.n,(counts.get(t.n)||0)+1)
-   text('Most purchases',119,1071,26,700,green)
-   text([...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('  ·  '),119,1117,33)
+   text([...counts].sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join('  ·  '),540,1130,34,600,ink,'center')
   }
-  rect(119,1154,841,3,ink)
-  const url=location.protocol==='https:'?new URL('.',location.href).href:'https://aungnicky97.github.io/'
-  text(url,119,1220,31,600,green)
+  text(location.protocol==='https:'?new URL('.',location.href).href.slice(8):'aungnicky97.github.io/CC-smart/',540,1215,30,600,green,'center')
   canvas.toBlob(blob=>{
    if(id!==rev||!box.open)return
    if(!blob){status.textContent='Could not create image.';return}
@@ -155,72 +169,91 @@ function roastLines(rows){
    return {name,joke,n:charges.length,value:sum(charges,t=>t.a)};
  }).filter(r=>r.n>=2).sort((x,y)=>y.value-x.value).slice(0,3);
 }
-let roastVersion=0;
-function showRoast(open){
- const version=++roastVersion;
- const panel=$('roastText'),button=$('roastBtn');
- button.setAttribute('aria-expanded',String(open));
- button.textContent=open?'Hide roast':'🔥 Roast my spending';
- panel.hidden=!open;
- panel.replaceChildren();
- if(!open)return;
- const lines=roastLines(V.T);
- const stats=lines.map(r=>({category:r.name,dollars:Math.round(r.value),count:r.n}));
- panel.append(mk('b','',(S.sample?'Sample · ':'')+year+' · Top repeat purchases'));
- if(!stats.length){panel.append(mk('p','','No repeat purchases in the categories we roast.'));return}
- for(const r of stats)panel.append(mk('p','aiInfo',r.category+' · '+usd(r.dollars)+' · '+r.count+' purchases'));
- panel.append(mk('p','aiInfo','Rounded totals exclude refunds.'));
- const result=mk('p','aiResult');
- const local=()=>{result.textContent='On-device roast'+String.fromCharCode(10)+lines.map(r=>r.joke).join(' ')};
- const origin=(window.ROAST_ORIGIN||'').trim().replace(/\/$/,'');
- if(!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/i.test(origin)){
-   panel.append(mk('p','aiInfo','AI is not connected. Nothing was sent.'),result);local();return;
- }
- const tone=mk('select');tone.setAttribute('aria-label','Roast intensity');
- for(const t of ['Mild','Medium','Savage'])tone.add(new Option(t,t));
- tone.value='Medium';
- const send=mk('button','','Roast again');
- const stay=mk('button','','Show local version');
- const note=mk('p','aiInfo','🔒 AI uses only your spending summary to generate your roast. Your statements stay on your device.');
- const details=mk('details','aiInfo');
- details.append(mk('summary','','How your data is used'),mk('p','aiInfo','When you click Roast, our Cloudflare Worker and Workers AI receive the categories, rounded amounts and counts above plus your tone. Cloudflare also receives connection details such as your IP. No statements, merchant names or individual purchases are sent.'));
- const key='actual-spend-roasts-'+new Date().toISOString().slice(0,10);
- stay.onclick=local;
- send.onclick=async()=>{
-   try{
-     const used=Number(localStorage.getItem(key)||0);
-     if(used>=3){local();result.prepend('Daily AI limit reached. ');return}
-     localStorage.setItem(key,String(used+1));
-   }catch{local();result.prepend('Browser storage unavailable. ');return}
-   send.disabled=stay.disabled=tone.disabled=true;
-   result.textContent='Writing your roast…';
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
-   try{
-    const res=await fetch(origin+'/roast',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({stats,tone:tone.value})});
-    const data=await res.json();
-    if(!res.ok||typeof data.roast!=='string'||!data.roast.trim())throw Error();
-    if(version===roastVersion)result.textContent='AI roast · '+tone.value+String.fromCharCode(10)+data.roast;
-   }catch{local();result.prepend('AI unavailable. ')}
-   finally{clearTimeout(timer);send.disabled=stay.disabled=tone.disabled=false;send.textContent='Roast again'}
- };
- panel.append(result,tone,send,stay,mk('p','aiInfo','Up to 3 AI attempts per browser per UTC day.'),details);send.onclick();
+let lastRoast=null,inFlight=false
+const stateKey=()=>JSON.stringify([S.sample,year,V.T.map(t=>[t.d,t.a,t.c])])
+function overview(){
+ const actual=!S.sample&&!!V.T.length,done=!!lastRoast
+ $('tour').textContent=S.sample?'Try with sample data →':'View full breakdown →'
+ $('badge').textContent=S.sample?'Sample data':'Your data'
+ $('ovdate').textContent=V.label
+ $('net').textContent=cents(V.total)
+ const data=V.G.filter(g=>g.v>0).sort((a,b)=>b.v-a.v),total=sum(data,g=>g.v)
+ const palette=['#116447','#efb739','#65c4ad','#8885bc','#ec9074','#618eb2']
+ let at=0;const stops=[]
+ $('legend').replaceChildren()
+ data.forEach(({n,v},i)=>{
+  const end=at+360*v/total
+  stops.push(palette[i]+' '+at+'deg '+end+'deg');at=end
+  const row=mk('div'),dot=mk('i');dot.style.background=palette[i]
+  row.append(dot,mk('span','',n),mk('b','',Math.round(v/total*100)+'%'))
+  $('legend').append(row)
+ })
+ $('ring').style.background=total?'conic-gradient('+stops.join(',')+')':'#edf4ef'
+ if(V.G.some(g=>g.v<0))$('legend').append(mk('small','','Percentages exclude categories with net credits.'))
+ document.querySelectorAll('#journey li').forEach((li,i)=>{
+  const complete=done||i===0&&actual
+  li.firstChild.textContent=complete?'✓':i+1
+  li.classList.toggle('lit',complete||i===(actual?1:0))
+ })
 }
-$('roastBtn').onclick=()=>showRoast($('roastText').hidden);
-$('tryRoast').onclick=()=>{
- addEventListener('hashchange',()=>requestAnimationFrame(()=>{$('roastBtn').focus({preventScroll:true});$('roastBox').scrollIntoView({block:'center'})}),{once:true});
- showRoast(true);
- go('spending');
-};
-function hero(){
- $('tryRoast').textContent=S.sample?'🔥 Try a sample roast':'🔥 Roast my spending';
- $('roastBox').hidden=!V.T.length;
- showRoast(false);
+const headlines={'Eating out':'Your kitchen has officially retired.','Groceries':'Your fridge has a fan club.','Subscriptions':'Your free trials grew up.','Travel':'Your suitcase pays rent.','Shopping':'Your doorbell needs a vacation.','Rides & parking':'Your car has a chauffeur.','Fun & events':'Your weekends have a payroll.'}
+$('roastBtn').onclick=()=>{
+ const lines=roastLines(V.T)
+ const stats=lines.map(r=>({category:r.name,dollars:Math.round(r.value),count:r.n}))
+ const key=stateKey(),dialog=document.createElement('dialog')
+ dialog.className='modal';dialog.id='reveal';dialog.setAttribute('aria-label','Spending roast')
+ dialog.innerHTML='<button class="closeX" aria-label="Close">×</button><h2></h2><p aria-live="polite"></p><div class="seg"><button>Mild</button><button>Medium</button><button>Savage</button></div><div class="pair"><button>Roast again</button><button>Share</button></div><small></small>'
+ document.body.append(dialog)
+ const q=x=>dialog.querySelector(x),[again,share]=dialog.querySelectorAll('.pair button'),tones=dialog.querySelectorAll('.seg button')
+ let tone=lastRoast?.tone||'Medium'
+ function select(v){tone=v;tones.forEach(t=>t.setAttribute('aria-pressed',t.textContent===v))}
+ tones.forEach(t=>t.onclick=()=>select(t.textContent));select(tone)
+ q('.closeX').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove()
+ share.onclick=()=>{dialog.close();openExport()}
+ function display(r){
+  const words=r.title.split(' '),accent=words.pop()
+  q('h2').replaceChildren(words.join(' ')+' ',mk('mark','',accent))
+  q('p').textContent=r.body;q('small').textContent=r.status
+  share.disabled=false;again.disabled=false;tones.forEach(t=>t.disabled=false)
+ }
+ async function generate(){
+  if(inFlight){q('h2').textContent='Still cooking…';return}
+  inFlight=true;again.disabled=share.disabled=true;tones.forEach(t=>t.disabled=true)
+  q('h2').textContent='Reading the room…';q('p').textContent='';q('small').textContent=''
+  const title=headlines[stats[0]?.category]||'Your wallet has questions.'
+  let body=lines[0]?.joke||'One more statement and we might spot a pattern.',status=''
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000)
+  try{
+   const origin=(window.ROAST_ORIGIN||'').trim().replace(/\/$/,'')
+   const counter='actual-spend-roasts-'+new Date().toISOString().slice(0,10),used=Number(localStorage.getItem(counter)||0)
+   if(!stats.length)status='Add more repeat purchases for a personalized roast.'
+   else if(used>=3)status='Daily limit reached · On-device version'
+   else if(/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/i.test(origin)){
+    localStorage.setItem(counter,String(used+1))
+    const res=await fetch(origin+'/roast',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({stats,tone})})
+    const data=await res.json()
+    if(!res.ok||typeof data.roast!=='string'||!data.roast.trim())throw Error()
+    body=data.roast.trim().split(/\n+/)[0].replace(/^[*#\s-]+/,'')
+   }
+  }catch{status='Offline version · Try again later'}
+  finally{clearTimeout(timer);inFlight=false}
+  if(key!==stateKey())return
+  lastRoast={key,title,body,status,tone};overview()
+  if(dialog.open)display(lastRoast)
+  else if($('reveal')){$('reveal').close();$('roastBtn').click()}
+ }
+ again.onclick=generate
+ dialog.showModal()
+ if(lastRoast)display(lastRoast);else generate()
+}
 
+function hero(){
+ $('roastBox').hidden=!V.T.length
+ if(lastRoast?.key!==stateKey())lastRoast=null
+ overview()
  $('demoNotice').hidden=!S.sample;
  
- document.querySelector('.example').hidden=!S.sample;
- document.querySelector('.open').style.gridTemplateColumns=S.sample?'':'1fr';
-know();const big=[...V.G].sort((a,b)=>b.v-a.v)[0];$('h1').textContent=V.T.length?`You spent ${usd(V.total)} in ${V.label}`:'Nothing here yet';const c=catTop(V.T.filter(t=>t.g===big.g));$('sub').textContent=V.T.length?S.sample?'Drop in your card files. Your own receipt prints in seconds.':`The biggest part went to ${big.g===5?'other costs':big.n.toLowerCase()}${c?', mostly '+c[0].toLowerCase():''}.`:'Add a card file to start.';$('stage').classList.toggle('sample',S.sample);$('paneh').textContent=S.sample?'Now see yours':'Where it went';$('oops').hidden=!errs.length;$('oops').textContent=errs.map(e=>`${e[0]} was not added. ${e[1]}`).join(' ');$('drop').querySelector('strong').textContent=S.sample?'Choose statements':'Add more card files';$('change').classList.toggle('go',S.sample);$('change').textContent=S.sample?'Get started':'Add or change files';
+know();const big=[...V.G].sort((a,b)=>b.v-a.v)[0];$('h1').textContent=V.T.length?`You spent ${usd(V.total)} in ${V.label}`:'Nothing here yet';const c=catTop(V.T.filter(t=>t.g===big.g));$('sub').textContent=V.T.length?S.sample?'Drop in your card files. Your own receipt prints in seconds.':`The biggest part went to ${big.g===5?'other costs':big.n.toLowerCase()}${c?', mostly '+c[0].toLowerCase():''}.`:'Add a card file to start.';$('stage').classList.toggle('sample',S.sample);$('paneh').textContent=S.sample?'Now see yours':'Where it went';$('oops').hidden=!errs.length;$('oops').textContent=errs.map(e=>`${e[0]} was not added. ${e[1]}`).join(' ');$('drop').querySelector('strong').textContent=S.sample?'Choose a statement':'Add another statement';$('change').classList.toggle('go',S.sample);$('change').textContent=S.sample?'Get started':'Add or change files';
  const P=$('proof'),who=[...new Set(V.T.map(t=>t.who))].map(w=>({w,l:V.T.filter(t=>t.who===w)})).sort((a,b)=>sum(b.l,t=>t.a)-sum(a.l,t=>t.a));P.hidden=!who.length;P.replaceChildren();const line=(n,v,c,g)=>{const d=mk('div','ln num '+c),s=mk('span');if(g>=0){const u=mk('u');u.style.background=col(g);s.append(u)}s.append(n);d.append(s,mk('i'),mk('span','',cents(v)));P.append(d)};
  P.append(mk('h3','','Actual Spend'),mk('p','c',S.sample?`Sample receipt, ${V.label}`:`Your ${V.label} receipt`),mk('hr'),mk('p','c','You spent'),mk('p','huge num',cents(V.total)),mk('p','c',V.n>1?`about ${usd(V.n>2?V.typ:V.total/V.n)} ${V.n>2?'in a typical':'a'} month`:!V.done?`so far, through ${day(V.to)}`:V.prev?`${usd(Math.abs(V.total-V.prev))} ${V.total>V.prev?'more':'less'} than a typical month in ${year-1}`:`${V.T.length} purchases`),mk('hr'));
  for(const {w,l} of who){const back=-sum(l.filter(t=>t.a<0),t=>t.a);line(w,sum(l,t=>t.a),'card');P.append(mk('small','',`${l.length} ${w==='Cash'?l.length===1?'entry':'entries':l.length===1?'purchase':'purchases'}`+(back>0?`, ${cents(back)} refunded`:'')))}
