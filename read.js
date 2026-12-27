@@ -215,7 +215,7 @@ async function readPages(file,status){
    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bitmap,0,0,c.width,c.height);bitmap.close()
    return [await scan(c)]
   }
-  pdfReady??=getScript('pdf.js?v=24').then(()=>window.loadPdf()).catch(e=>{pdfReady=null;throw Error('offline')})
+  pdfReady??=getScript('pdf.js?v=25').then(()=>window.loadPdf()).catch(e=>{pdfReady=null;throw Error('offline')})
   const pdf=await pdfReady
   doc=await pdf.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise
   for(let i=1;i<=doc.numPages;i++){
