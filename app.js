@@ -162,7 +162,7 @@ const BANKS=[['Chase','chase.com',['Sign in at chase.com and open your card','Pr
 ['Bank of America','bankofamerica.com',['Sign in at bankofamerica.com and open your card or account','Press Download above your transactions','Pick the time period you want','File type: choose Microsoft Excel Format','Press Download transactions'],['File type','Microsoft Excel Format']],
 ['Discover','discover.com',['Sign in at discover.com and open Activity','Pick the time period you want','Press Download','Choose CSV and press Download'],['File type','CSV']],
 ['Another bank','',["Sign in on your bank's website and open your card or account",'Look for Download or Export near your transactions','Choose January 1 to today','Choose CSV or Excel for best accuracy'],['File type','CSV or Excel']]];
-let bank=0,chosen=false;function guide(){const pb=$('bankpick');if(!pb.options.length){const o=new Option('Choose your bank','');o.disabled=true;pb.append(o,...BANKS.map((b,i)=>new Option(b[0],i)));pb.onchange=()=>{bank=+pb.value;chosen=true;guide()}}pb.value=chosen?bank:'';$('guide').classList.toggle('wait',!chosen);$('banks').replaceChildren(...BANKS.map((b,i)=>{const x=mk('button','',b[0]);x.setAttribute('aria-pressed',i===bank);x.onclick=()=>{bank=i;chosen=true;guide();$('banks').children[i].focus()};return x}));
+let bank=0,chosen=true;function guide(){const pb=$('bankpick');if(!pb.options.length){const o=new Option('Choose your bank','');o.disabled=true;pb.append(o,...BANKS.map((b,i)=>new Option(b[0],i)));pb.onchange=()=>{bank=+pb.value;chosen=true;guide()}}pb.value=chosen?bank:'';$('guide').classList.toggle('wait',!chosen);$('banks').replaceChildren(...BANKS.map((b,i)=>{const x=mk('button','',b[0]);x.setAttribute('aria-pressed',i===bank);x.onclick=()=>{bank=i;chosen=true;guide();$('banks').children[i].focus()};return x}));
  const b=BANKS[bank],l=mk('div'),o=mk('ol'),v=mk('div','look'),d=mk('div'),row=(p,q)=>{const s=mk('span','',p);s.append(mk('b','',q));d.append(s)};l.append(mk('h3','',bank===6?'At most banks':`From ${b[0]}`));for(const s of b[2]){const x=mk('li');x.append(mk('span','',s));o.append(x)}l.append(o);const acts=mk('div','acts');if(b[1]){const a=mk('a','btn alt',`Open ${b[1]} ↗`);a.href='https://www.'+b[1];a.target='_blank';a.rel='noopener noreferrer';acts.append(a)}const have=mk('button','btn','I have my file');have.onclick=()=>$('file').click();acts.append(have);l.append(acts);v.append(mk('p','','What to pick when you download'));row(...b[3]);row('Dates',b[4]||'January 1 to today');d.append(mk('em','','Download'));v.append(d);$('guide').replaceChildren(l,v)}
 // ---- first screen
 const jokes=[
@@ -187,29 +187,64 @@ let lastRoast=null,inFlight=false
 const stateKey=()=>JSON.stringify([S.sample,year,V.T.map(t=>[t.d,t.a,t.c])])
 // short lists stay readable: the biggest few by name, the rest in one row
 const fold=(l,k)=>l.length<=k+1?l:[...l.slice(0,k),{n:'Everything else',name:'Everything else',g:OTHER,v:sum(l.slice(k),x=>x.v??0),value:sum(l.slice(k),x=>x.value??0)}];
+// A short illustrative month for the welcome screen. Full-year demo stays in My spending.
+let hintUsed=false
+const demoMonth=[
+ ['Groceries',[['Supermarkets',520],['Local markets',180]]],
+ ['Dining out',[['Restaurants',320],['Coffee shops',110],['Takeout',70]]],
+ ['Travel',[['Flights',260],['Hotels',140]]],
+ ['Shopping',[['Clothes',150],['Electronics',90]]],
+ ['Other',[['Subscriptions',60],['Gifts',100]]]
+]
+const navToggle=open=>$('menuKey').setAttribute('aria-expanded',String(open))
+$('menuKey').onclick=()=>navToggle($('menuKey').getAttribute('aria-expanded')!=='true')
+document.addEventListener('click',e=>{if(!$('menuKey').contains(e.target))navToggle(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('menuKey').getAttribute('aria-expanded')==='true'){navToggle(false);$('menuKey').focus()}})
 function overview(){
- const actual=!S.sample&&!!V.T.length,done=!!lastRoast
- $('tour').textContent=S.sample?'Try with sample data →':'View full breakdown →'
- $('badge').textContent=S.sample?'Sample data':'Your data'
- $('ovdate').textContent=V.label
- $('net').textContent=cents(V.total)
- const data=fold(V.G.filter(g=>g.v>0).sort((a,b)=>b.v-a.v),6),total=sum(data,g=>g.v)
- let at=0;const stops=[]
- $('legend').replaceChildren()
- data.forEach(({n,v,g})=>{
-  const end=at+360*v/total
-  stops.push(col(g)+' '+at+'deg '+end+'deg');at=end
-  const row=mk('div'),dot=mk('i');dot.style.background=col(g)
-  row.append(dot,mk('span','',n),mk('b','',Math.round(v/total*100)+'%'))
-  $('legend').append(row)
+ $('categoryHint').hidden=!S.sample||hintUsed
+ document.querySelectorAll('#journey li').forEach((el,i)=>el.classList.toggle('lit',i===(lastRoast?2:S.sample?0:1)))
+
+ const money=n=>Number.isInteger(n)?usd(n):cents(n)
+ const colors=['#14a35f','#ff835c','#f3c442','#be8ce9','#55b7ed']
+ const data=S.sample?demoMonth.map(([name,items],i)=>({name,items,color:colors[i],value:sum(items,x=>x[1])})):
+ V.G.filter(x=>V.T.some(t=>t.g===x.g)).sort((a,b)=>b.v-a.v).map(({g,n,v})=>{
+   const totals=new Map()
+   for(const t of V.T)if(t.g===g)totals.set(t.c,(totals.get(t.c)||0)+t.a)
+   return {name:n,items:[...totals].sort((a,b)=>b[1]-a[1]),value:v,color:col(g)}
  })
- $('ring').style.background=total?'conic-gradient('+stops.join(',')+')':'#edf4ef'
- if(V.G.some(g=>g.v<0))$('legend').append(mk('small','','Percentages exclude categories with net credits.'))
- document.querySelectorAll('#journey li').forEach((li,i)=>{
-  const complete=done||i===0&&actual
-  li.firstChild.textContent=complete?'✓':i+1
-  li.classList.toggle('lit',complete||i===(actual?1:0))
+ $('kind').textContent=S.sample?'Sample data':'Your data'
+ $('rangeLabel').textContent=S.sample?'November 2026':V.label
+ $('tour').textContent=S.sample?'Full year demo':'My spending'
+ $('drop').textContent=S.sample?'See my spending →':'Add statements →'
+ $('pickFile').textContent=S.sample?'Use my statement':'Add statements'
+ $('amount11').textContent=money(S.sample?2000:V.total)
+ $('amount11').style.setProperty('--sum-size',Math.min(16,102/$('amount11').textContent.length)+'cqw')
+ const total=sum(data,x=>Math.max(0,x.value))
+ const list=$('choices'),ticket=$('ticket'),stops=[]
+ list.replaceChildren();ticket.replaceChildren()
+ let at=0
+ function select(i){
+   const {name,items,value,color}=data[i]
+   Array.from(list.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i)))
+   const line=(n,v)=>{const row=mk('div');row.append(mk('span','',n),mk('b','',money(v)));return row}
+   const title=mk('h2','',name)
+   title.style.setProperty('--accent',color)
+   const share=value<0?'Net credit':total?Math.round(value/total*100)+'% of '+(data.some(x=>x.value<0)?'positive totals':'your spending'):'No spending'
+   ticket.replaceChildren(title,mk('p','',share),...items.map(x=>line(...x)),line('Total',value))
+ }
+ data.forEach(({name,color,value},i)=>{
+   if(value>0){const end=at+360*value/total;stops.push(color+' '+at+'deg '+end+'deg');at=end}
+   const b=mk('button')
+   b.style.setProperty('--accent',color)
+   b.append(mk('span','',name),mk('b','',money(value)))
+   b.onclick=()=>{select(i);if(S.sample){hintUsed=true;$('categoryHint').hidden=true}}
+   list.append(b)
  })
+ $('donut').style.background=total?'conic-gradient('+stops.join(',')+')':'#edf4ef'
+ $('resetView').disabled=!data.length
+ $('resetView').onclick=()=>{select(S.sample?1:0);if(S.sample){hintUsed=false;$('categoryHint').hidden=false}}
+ if(data.length)select(S.sample?1:0)
+ else ticket.textContent='Choose a statement to get started.'
 }
 const headlines={'Eating out':'Your kitchen has officially retired.','Groceries':'Your fridge has a fan club.','Subscriptions':'Your free trials grew up.','Travel':'Your suitcase pays rent.','Shopping':'Your doorbell needs a vacation.','Rides & parking':'Your car has a chauffeur.','Fun & events':'Your weekends have a payroll.'}
 $('roastBtn').onclick=()=>{
@@ -272,7 +307,7 @@ function hero(){
  overview()
  $('demoNotice').hidden=!S.sample;
  
-know();const big=[...V.G].sort((a,b)=>b.v-a.v)[0];$('h1').textContent=V.T.length?`You spent ${usd(V.total)} in ${V.label}`:'Nothing here yet';const c=catTop(V.T.filter(t=>t.g===big.g));$('sub').textContent=V.T.length?S.sample?'Drop in your card files. Your own receipt prints in seconds.':`The biggest part went to ${big.g===OTHER?'other costs':big.n.toLowerCase()}${c?', mostly '+c[0].toLowerCase():''}.`:'Add a card file to start.';$('stage').classList.toggle('sample',S.sample);$('paneh').textContent=S.sample?'Now see yours':'Where it went';const warn=[...errs.map(e=>`${e[0]} was not added. ${e[1]}`),...(S.sample?[]:S.files.flatMap(alerts))];$('oops').hidden=!warn.length;$('oops').replaceChildren(...warn.map(x=>mk('span','',x)));$('fail').hidden=!errs.length;$('fail').textContent=errs.map(e=>`${e[0]} was not added. ${e[1]}`).join(' ');leftOut();$('keep').hidden=S.sample||keepOn||!V.T.length;$('drop').querySelector('strong').textContent=S.sample?'Choose a statement':'Add another statement';$('change').classList.toggle('go',S.sample);$('change').textContent=S.sample?'Choose a statement':'Add another card';$('whereFile').hidden=!S.sample;$('manageFiles').hidden=S.sample||!S.files.length;
+know();const big=[...V.G].sort((a,b)=>b.v-a.v)[0];$('h1').textContent=V.T.length?`You spent ${usd(V.total)} in ${V.label}`:'Nothing here yet';const c=catTop(V.T.filter(t=>t.g===big.g));$('sub').textContent=V.T.length?S.sample?'Drop in your card files. Your own receipt prints in seconds.':`The biggest part went to ${big.g===OTHER?'other costs':big.n.toLowerCase()}${c?', mostly '+c[0].toLowerCase():''}.`:'Add a card file to start.';$('stage').classList.toggle('sample',S.sample);$('paneh').textContent=S.sample?'Now see yours':'Where it went';const warn=[...errs.map(e=>`${e[0]} was not added. ${e[1]}`),...(S.sample?[]:S.files.flatMap(alerts))];$('oops').hidden=!warn.length;$('oops').replaceChildren(...warn.map(x=>mk('span','',x)));$('fail').hidden=!errs.length;$('fail').textContent=errs.map(e=>`${e[0]} was not added. ${e[1]}`).join(' ');leftOut();$('keep').hidden=S.sample||keepOn||!V.T.length;$('change').classList.toggle('go',S.sample);$('change').textContent=S.sample?'Choose a statement':'Add another card';$('whereFile').hidden=!S.sample;$('manageFiles').hidden=S.sample||!S.files.length;
  const P=$('proof'),who=[...new Set(V.T.map(t=>t.who))].map(w=>({w,l:V.T.filter(t=>t.who===w)})).sort((a,b)=>sum(b.l,t=>t.a)-sum(a.l,t=>t.a));P.hidden=!who.length;P.replaceChildren();const line=(n,v,c,g)=>{const d=mk('div','ln num '+c),s=mk('span');if(g>=0){const u=mk('u');u.style.background=col(g);s.append(u)}s.append(n);d.append(s,mk('i'),mk('span','',cents(v)));P.append(d)};
  P.append(mk('h3','','Actual Spend'),mk('p','c',S.sample?`Sample receipt, ${V.label}`:`Your ${V.label} receipt`),mk('hr'),mk('p','c','You spent'),mk('p','huge num',cents(V.total)),mk('p','c',V.n>1?`about ${usd(V.n>2?V.typ:V.total/V.n)} ${V.n>2?'in a typical':'a'} month`:!V.done?`so far, through ${day(V.to)}`:V.prev?`${usd(Math.abs(V.total-V.prev))} ${V.total>V.prev?'more':'less'} than a typical month in ${year-1}`:`${V.T.filter(t=>t.a>0).length} purchases`),mk('hr'));
  for(const {w,l} of who){const back=-sum(l.filter(t=>t.a<0),t=>t.a);line(w,sum(l,t=>t.a),'card');P.append(mk('small','',(k=>`${k} ${w==='Cash'?k===1?'entry':'entries':k===1?'purchase':'purchases'}`)(l.filter(t=>t.a>0).length)+(back>0?`, ${cents(back)} refunded`:'')))}
@@ -335,7 +370,7 @@ let busy=false;async function take(list){if(!list.length||busy)return;busy=true;
  for(const [k,f] of list.entries()){try{const r=/\.(pdf|png|jpe?g|webp)$/i.test(f.name)?await scanDoc(f,next.files,li[k]||li[0]):await readFile(f);if(!r)continue;for(const x of r.rows){const y=x.d.slice(0,4);news[y]=(news[y]||0)+1}const it={...r,id:'f'+Date.now().toString(36)+n};if(r.scan)next.files.push({...it,src:r.who});else join(next.files,it);n++;if(!many)li[k].className='ok'}catch(e){errs.push([f.name,/[A-Z].*\.$/.test(e.message||'')&&!/undefined|null/.test(e.message)?e.message:"This file couldn't be read. Try the CSV version."]);if(!many)li[k].className='no'}if(!many)await wait(60)}
  if(many)li[0].className='ok';await wait(200);busy=false;if(errs.length)track('file-failed');if(n){track('got-own-receipt');last=was;S=next;year=Object.keys(news).sort((a,b)=>news[b]-news[a]||b-a)[0]||'';pick='';og=-1;wp='all';wk='';grp='';look=false;shown=10;persist();all();go('spending');print();tell(`Added ${n} ${n>1?'files':'file'}.`,true)}else{hero();if(S.sample)go('intro');$(S.sample?'fail':'oops').scrollIntoView({block:'center'})}
  dim.classList.remove('on')}
-for(const id of ['drop','change','useOwn'])$(id).onclick=()=>$('file').click();$('manageFiles').onclick=()=>{$('got').dataset.open='1';hero();go('intro');$('got').scrollIntoView({block:'center'})};$('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
+for(const id of ['drop','change','useOwn','pickFile'])$(id).onclick=()=>$('file').click();$('manageFiles').onclick=()=>{$('got').dataset.open='1';hero();go('intro');$('got').scrollIntoView({block:'center'})};$('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
 let depth=0;const isFile=e=>[...(e.dataTransfer?.types||[])].includes('Files'),off=()=>{depth=0;document.body.classList.remove('over')};
 addEventListener('dragenter',e=>{if(isFile(e)){depth++;document.body.classList.add('over')}});addEventListener('dragleave',e=>{if(isFile(e)&&--depth<=0)off()});addEventListener('dragover',e=>{if(isFile(e))e.preventDefault()});addEventListener('drop',e=>{if(isFile(e)){e.preventDefault();off();take([...e.dataTransfer.files])}});
 $('back').onclick=()=>{last=S;S={...blank(),sample:true,files:sample(),hand:sampleCash()};errs=[];year=pick=grp='';og=-1;look=false;try{localStorage.removeItem(KEY)}catch{}all();tell('Cleared.',true)};
@@ -343,7 +378,7 @@ $('year').onchange=$('year2').onchange=e=>{const top=e.target.id==='year2';year=
 $('whole').onclick=()=>show('all',og);
 let ready=false,rt;const cue=()=>$('down').classList.toggle('on',ready&&document.body.dataset.at==='spending'&&V.T.length>0&&$('months').getBoundingClientRect().top>innerHeight-90);addEventListener('scroll',cue,{passive:true});addEventListener('resize',cue);$('down').onclick=()=>{const m=$('months');m.tabIndex=-1;m.style.outline='none';m.focus({preventScroll:true});m.scrollIntoView()};
 const print=()=>{const p=$('proof');p.classList.remove('print');void p.offsetWidth;p.classList.add('print');const s=$('stage'),l=s.firstElementChild;s.classList.remove('duo');s.style.setProperty('--mid',Math.max(0,(s.clientWidth-l.offsetWidth)/2)+'px');void s.offsetWidth;s.classList.add('duo');ready=false;cue();clearTimeout(rt);rt=setTimeout(()=>{ready=true;cue()},1500)};const go=p=>{if(location.hash==='#'+p)route();else location.hash=p};
-function route(){const id=location.hash.slice(1),p=id==='spending'||id==='feedback'?id:'intro',was=document.body.dataset.at;document.body.dataset.at=p;if(was!==p)track('/'+p,false);if(p==='spending'&&S.sample)track('saw-sample');if(id==='files')track('opened-bank-steps');cue();for(const l of document.querySelectorAll('[data-nav]'))l.dataset.nav===p?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');if(p==='spending'&&was!==p&&V.T){months();watch();print()}if(id==='files')$('files').scrollIntoView();else scrollTo({top:0,behavior:'instant'})}
+function route(){const id=location.hash.slice(1),p=id==='spending'||id==='feedback'?id:'intro',was=document.body.dataset.at;document.body.dataset.at=p;if(was!==p)track('/'+p,false);if(p==='spending'&&S.sample)track('saw-sample');if(id==='files')track('opened-bank-steps');cue();for(const l of document.querySelectorAll('[data-nav]'))l.dataset.nav===p?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');if(p==='spending'&&was!==p&&V.T){months();watch();print()}if(['files','private'].includes(id))$(id).scrollIntoView();else scrollTo({top:0,behavior:'instant'})}
 addEventListener('hashchange',route);const fixer=()=>{$('list').hidden=false;$('list').scrollIntoView()};$('shut').onclick=()=>{$('list').hidden=true;$('watch').scrollIntoView({block:'end'})};
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};$('hm').value=today();$('hn').onchange=()=>{const v=$('hn').value.trim();if(v){const c=sort(v,'')[1];$('hc').value=[...$('hc').options].some(o=>o.value===c)?c:'Not sorted'}};
 $('hand').onsubmit=e=>{e.preventDefault();const n=$('hn').value.trim(),a=Math.round(+$('ha').value*100)/100,d=$('hm').value;if(!n||!(a>0)||!d)return;const h={id:'h'+Date.now(),n,c:$('hc').value,a,d};act(()=>{if(S.sample){S=blank();pick='';og=-1;wp='all';wk=''}S.hand=[...S.hand,h];year=d.slice(0,4)},`Added ${n}, ${cents(a)} in cash.`);$('hn').value=$('ha').value='';$('hn').focus()};
@@ -351,7 +386,11 @@ $('keepdev').onchange=e=>{keepOn=e.target.checked;if(keepOn)track('remembered');
 let w=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w){w=innerWidth;months();watch()}});
 $('keep').onclick=()=>{$('keepdev').checked=true;$('keepdev').onchange({target:$('keepdev')});hero()};
 $('mobileJump').onclick=()=>$('down').click();
-const cv=$('curve');if('IntersectionObserver' in window){cv.classList.add('hold');new IntersectionObserver((e,o)=>{if(e.some(x=>x.isIntersecting)){cv.classList.remove('hold');o.disconnect()}},{threshold:.3}).observe(cv)}
+const cv=$('curve')
+if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+ cv.classList.add('hold')
+ new IntersectionObserver((entries,observer)=>{if(entries.some(e=>e.isIntersecting)){cv.classList.remove('hold');observer.disconnect()}},{threshold:0.1}).observe(cv)
+}
 const start=()=>{try{const s=localStorage.getItem(KEY);if(s){S={...blank(),...JSON.parse(s)};const mv=l=>(l||[]).map(r=>({...r,c:moveCat(r.c,r.n)}));S.files=S.files.map(f=>({...f,rows:mv(f.rows),out:mv(f.out)}));S.hand=mv(S.hand);S.rules=Object.fromEntries(Object.entries(S.rules).map(([n,c])=>[n,c in CATS?c:MOVED[c]||'Not sorted']));keepOn=$('keepdev').checked=true;if(!location.hash)history.replaceState(null,'','#spending')}}catch{}guide();all();route()};
 start();
 }
