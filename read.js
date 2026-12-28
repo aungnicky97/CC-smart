@@ -166,11 +166,20 @@ const union=(old,add)=>{const m={};for(const x of old)m[rowId(x)]=(m[rowId(x)]||
 // scans spell shops differently and may print the posting day, so they match on the amount and a nearby day
 const near=(a,b)=>{const left=[...a];return b.map(x=>{let k=-1,best=5;left.forEach((y,i)=>{const g=Math.abs(new Date(y.d)-new Date(x.d))/864e5+(y.n===x.n?0:.5);if(y.a===x.a&&g<best){best=g;k=i}});return k<0?null:left.splice(k,1)[0]})};
 const sameCard=(hits,n)=>hits>0&&hits>=n*.5;
-function join(files,r){
+// into: the statement someone pressed Update on. A file that belongs to another card is refused, because guessing would double count or mix cards
+function updates(files,r,into){
+ const t=files.find(f=>f.id===into);if(!t||t.scan)return -1;
+ const fit=f=>{const A=within(f.rows,r),B=within(r.rows,f);return {n:Math.min(A.length,B.length),both:shared(A,B)}},mine=fit(t)
+ for(const f of files){if(f===t||f.scan)continue;const o=fit(f);if(o.both>mine.both&&o.both>=o.n*.5)throw Error(`It matches ${f.who}, not ${t.who}.`)}
+ if(mine.n>=3&&mine.both<mine.n*.3)throw Error(`Its purchases do not match ${t.who}. If it is a different card, press Add another statement.`)
+ return files.indexOf(t)
+}
+function join(files,r,into){
  const mine=f=>f.src===r.who||f.who===r.who;let name=r.who,at=-1,best=0,free=-1;
  for(let i=0;i<files.length;i++){const f=files[i];if(f.scan)continue;const A=within(f.rows,r),B=within(r.rows,f),n=Math.min(A.length,B.length),both=shared(A,B);
   if(both>best&&(mine(f)?both>=n*.3:n>=3&&both>=n*.8)){best=both;at=i}else if(!n&&mine(f)&&free<0)free=i}
  if(at<0)at=free;
+ if(into){const k=updates(files,r,into);if(k>=0)at=k}
  // the same bank and the same days but different purchases means a second card, not a newer copy
  if(at<0)for(let k=2;files.some(f=>f.who===r.who||f.src===r.who);k++)r.who=`${name} ${k}`;
  if(at<0){files.push({...r,src:name});at=files.length-1}
