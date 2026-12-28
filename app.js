@@ -321,11 +321,23 @@ function months(dir){if(pick!=='all'&&!V.M.some(m=>m.m===pick))pick=[...V.M].sor
  for(const m of V.M){const b=mk('button'),s=mk('span','s');b.setAttribute('aria-pressed',pick==='all'||m.m===pick);b.setAttribute('aria-label',`${mon(m.m,'long')}, ${og<0?'':GROUPS[og]+' '}${usd(val(m))}`);for(let g=OTHER;g>=0;g--)if((og<0||og===g)&&m.g[g]>0){const i=mk('i');i.dataset.g=g;i.title=`${GROUPS[g]}, ${cents(m.g[g])}`;i.style.cssText=`--portion:${m.g[g]/max*100}%;height:${m.g[g]/max*H}px;background:${col(g)}`;s.append(i)}
   b.append(mk('span','t num',usd(val(m))),s,mk('span','',mon(m.m)));b.onclick=e=>{const g=e.target.dataset.g;og<0&&g!==undefined&&pick===m.m?show(m.m,+g,1):show(m.m,og)};B.append(b)}
  detail(dir);$('whole').setAttribute('aria-pressed',pick==='all');$('whole').hidden=B.hidden=V.M.length<2;if(V.M.length<2&&pick==='all'&&V.M.length)pick=V.M[0].m;const ys=$('year');ys.replaceChildren(...V.years.map(y=>new Option(y)));ys.value=year;ys.hidden=V.years.length<2;$('yl').hidden=ys.hidden;$('year2').replaceChildren(...V.years.map(y=>new Option(y)));$('year2').value=year}
+function mint(box,label,value,label2,value2,title,desc){
+ const panel=mk('div','mintSummary')
+ for(const [k,v] of [[label,value],[label2,value2]]){
+  const d=mk('div');d.append(mk('span','',k),mk('strong','',v));panel.append(d)
+ }
+ const note=mk('div');note.append(mk('strong','',title),mk('p','',desc));panel.append(note);box.append(panel)
+}
 function detail(dir){const e=$('detail'),yr=pick==='all',L=V.T.filter(t=>yr||t.d.startsWith(pick)),name=yr?year:mon(pick,'long'),usual=g=>mid(V.full.map(x=>g<0?x.t:x.g[g])),box=mk('div',dir===1?'in1':dir===-1?'in0':'');e.replaceChildren(box);
  const head=(t,v,note)=>{const h=mk('div','dh');h.append(mk('h3','',t),mk('b','num',cents(v)));box.append(h);if(note)box.append(mk('p','dn',note))},versus=(v,u)=>Math.abs(v-u)<Math.max(10,u*.04)?'about the same as usual':`${usd(Math.abs(v-u))} ${v>u?'more':'less'} than usual`;
- if(og<0){const tot=sum(L,t=>t.a),G=GROUPS.map((n,g)=>({n,g,v:sum(L.filter(t=>t.g===g),t=>t.a)})).filter(x=>Math.abs(x.v)>=.01).sort((a,b)=>b.v-a.v);let note='';
-  if(!yr&&V.M.length>1){const u=usual(-1),d=tot-u,dg=G.map(x=>({...x,d:x.v-usual(x.g)})).sort((a,b)=>d<0?a.d-b.d:b.d-a.d)[0];note=Math.abs(d)<u*.04?'Close to your typical month.':`${usd(Math.abs(d))} ${d>0?'more':'less'} than your typical month. ${from(d,dg)}`}else if(yr)note=`${L.filter(t=>t.a>0).length} purchases. A typical month is ${usd(usual(-1))}.`+(V.part.length?` ${V.part.map(m=>mon(m,'long')).join(' and ')} ${V.part.length>1?'are':'is'} not a full month, so averages leave ${V.part.length>1?'them':'it'} out.`:'');
-  head(name,tot,note);const m=Math.max(1,...G.map(x=>x.v)),w=mk('div');w.style.marginTop='14px';for(const x of G){const b=mk('button','g'),c=mk('span','m'),i=mk('i');i.style.cssText=`width:${Math.max(0,x.v/m*100)}%;background:${col(x.g)}`;c.append(i,mk('small','',`${Math.round(x.v/tot*100)}% of ${name}`+(yr||V.M.length<2?'':', '+versus(x.v,usual(x.g)))));b.append(mk('b','',x.n),c,mk('strong','num',cents(x.v)),ico('next'));b.dataset.open=x.g;b.onclick=()=>{show(pick,x.g,1);$('detail').querySelector('.bk').focus({preventScroll:true})};w.append(b)}box.append(w);return}
+ if(og<0){const tot=sum(L,t=>t.a),G=GROUPS.map((n,g)=>({n,g,v:sum(L.filter(t=>t.g===g),t=>t.a)})).filter(x=>Math.abs(x.v)>=.01).sort((a,b)=>b.v-a.v);
+  const n=L.filter(t=>t.a>0).length,typ=usual(-1),delta=tot-typ
+  const count=n.toLocaleString('en-US')+(n===1?' purchase':' purchases')
+  const insight=G.length&&tot>0&&G[0].v<=tot?G[0].n+' made up '+Math.round(G[0].v/tot*100)+'% of '+(yr?'spending':name)+'.':''
+  const diff=Math.abs(delta)<0.5?'At your typical spend':usd(Math.abs(delta))+(delta>0?' above typical':' below typical')
+  mint(box,yr?name+' spending':name,cents(tot),'Typical month',usd(typ),yr||V.M.length<2?count:diff,insight)
+  if(yr&&V.part.length)box.append(mk('p','dn','Typical spending excludes partial months ('+V.part.map(m=>mon(m,'long')).join(', ')+').'))
+  const m=Math.max(1,...G.map(x=>x.v)),w=mk('div');w.style.marginTop='14px';for(const x of G){const b=mk('button','g'),c=mk('span','m'),i=mk('i');i.style.cssText=`width:${Math.max(0,x.v/m*100)}%;background:${col(x.g)}`;c.append(i,mk('small','',`${Math.round(x.v/(tot||1)*100)}% of ${name}`+(yr||V.M.length<2?'':', '+versus(x.v,usual(x.g)))));b.append(mk('b','',x.n),c,mk('strong','num',cents(x.v)),ico('next'));b.dataset.open=x.g;b.onclick=()=>{show(pick,x.g,1);$('detail').querySelector('.bk').focus({preventScroll:true})};w.append(b)}box.append(w);return}
  const I=L.filter(t=>t.g===og),v=sum(I,t=>t.a),bk=mk('button','bk');bk.append(ico('back'),`All of ${name}`);bk.onclick=()=>{const g=og;show(pick,-1,-1);$('detail').querySelector(`[data-open="${g}"]`)?.focus({preventScroll:true})};box.append(bk);
  head(`${GROUPS[og]} in ${name}`,v,yr?`About ${usd(V.fg[og])} a month.`:V.M.length>1?(s=>s[0].toUpperCase()+s.slice(1))(versus(v,usual(og)))+` for ${GROUPS[og].toLowerCase()}.`:'');
  if(!I.length){box.append(mk('p','lead',`Nothing here in ${name}.`));return}
@@ -348,7 +360,18 @@ function watch(dir){const rec=wt==='rec',items=rec?V.rep:V.big,yr=()=>wp==='all'
   head(`${x.n} in ${when}`,cents(tot),!l.length?`No charge in ${when}.`:`${cnt(l.length,'charge')}.`+(rec&&x.up?` The price went up from ${cents(x.up)} to ${cents(x.l[0].a)}.`:rec&&!x.flat?' The amount changes each month.':''));
   const w=mk('div','cats');w.style.setProperty('--c',col(x.g));const half=Math.ceil(l.length/2);for(const part of l.length>6?[l.slice(0,half),l.slice(half)]:[l]){if(!part.length)continue;const d=mk('div');for(const t of part){const r=mk('div','it'),s=mk('span','',day(t.d));s.append(mk('small','',`${t.c}, ${t.who}`));r.append(s,mk('span','num',cents(t.a)));d.append(r)}w.append(d)}box.append(w);const f=mk('button','lk','Something wrong? Fix it');f.style.marginTop='14px';f.onclick=()=>{$('q').value=x.n;look=false;setG('');fixer()};box.append(f);return}
  const L=items.map(x=>{const l=x.l.filter(t=>yr()||in_(t,wp));return {...x,l,v:yr()?x.mo:sum(l,t=>t.a)}}).filter(x=>x.l.length).sort((a,b)=>b.v-a.v),tot=sum(L,x=>x.v);
- if(rec)head(yr()?'Recurring bills':`Recurring bills in ${when}`,cents(tot)+(yr()?' a month':''),yr()?V.few?'Our best guess for now. We can be sure after three months.':`${usd(tot*12)} a year at this pace.`:`${cnt(L.length,'bill')} charged.`);else head(yr()?'Large one-time costs':`Large one-time costs in ${when}`,cents(tot),!L.length?`None in ${when}.`:yr()?V.few?`Your biggest purchases in ${V.label}.`:`Setting aside about ${usd(tot/V.n)} a month would cover costs like these.`:`${Math.round(tot/V.M.find(m=>m.m===wp).t*100)}% of what you spent in ${when}.`);
+ if(rec&&yr()){
+  const rise=L.find(x=>x.up&&!x.every)
+  const note=V.few?'Estimates improve with three months of data.':rise?rise.n+' went up '+cents(rise.l[0].a-rise.up)+' a month.':'Based on your recent charges.'
+  mint(box,'Monthly bills',cents(tot),'Yearly estimate',usd(tot*12),cnt(L.length,V.few?'likely bill':'recurring bill'),note)
+ }else if(yr()){
+  const share=V.total>0?Math.round(tot/V.total*100)+'% of spending':cnt(L.length,'merchant')
+  mint(box,'Total in '+when,cents(tot),'Monthly equivalent',usd(tot/Math.max(1,V.n)),share,'Largest merchant total · '+L[0].n+' · '+cents(L[0].v))
+ }else{
+  const month=V.M.find(m=>m.m===wp)
+  const note=rec?cnt(L.length,'bill')+' charged.':!L.length?'None in '+when+'.':month.t>0?Math.round(tot/month.t*100)+'% of spending.':cnt(L.length,'merchant')
+  head((rec?'Recurring bills in ':'Large one-time costs in ')+when,cents(tot),note)
+ }
  const m=Math.max(1,...L.map(x=>x.v)),w=mk('div');w.style.marginTop='14px';for(const x of wmore||L.length<11?L:L.slice(0,8)){const b=mk('button','g'),n=mk('b','',x.n),c=mk('span','m'),i=mk('i'),v=mk('strong','num',cents(x.v)),last=x.l[0];n.append(mk('small','',x.c));i.style.cssText=`width:${x.v/m*100}%;background:${col(x.g)}`;c.append(i,rec&&x.every&&yr()?mk('small','',`${cents(last.a)} every ${x.every}`):rec&&x.up&&yr()?mk('small','up',`Went up from ${cents(x.up)}`):mk('small','',x.l.length>1?rec?`Last charged ${day(last.d)}`:`${x.l.length} times, last on ${day(last.d)}`:day(last.d)));if(rec&&yr())v.append(mk('small','',usd(x.mo*12)+' a year'));b.dataset.k=x.k;b.append(n,c,v,ico('next'));b.onclick=()=>{wshow(wp,x.k,1);$('wdetail').querySelector('.bk').focus({preventScroll:true})};w.append(b)}
  if(L.length>10&&!wmore){const b=mk('button','lk',`Show ${L.length-8} more, ${cents(sum(L.slice(8),x=>x.v))}`);b.onclick=()=>{wmore=true;watch()};w.append(b)}box.append(w)}
 for(const id of ['rec','one'])$('t-'+id).onclick=()=>{wt=id;wshow('all','')};$('wwhole').onclick=()=>wshow('all',wk);
@@ -368,7 +391,7 @@ $('toast').lastChild.onclick=()=>{if(last){S=last;last=null;persist();all();tell
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),dim=$('dim');for(let i=0;i<5;i++){const b=mk('i');b.style.cssText=`background:var(--g${i});animation-delay:${-i*.27}s`;dim.querySelector('.load').append(b)}
 let busy=false;async function take(list){if(!list.length||busy)return;busy=true;const was=S,next=S.sample?blank():{...S,files:[...S.files]},ul=dim.querySelector('ul'),many=list.length>8,li=(many?[{name:`${list.length} files`}]:list).map(f=>{const l=mk('li','',f.name);return l});ul.replaceChildren(...li);errs=[];$('toast').hidden=true;dim.classList.add('on');let n=0;const news={};await wait(120);
  for(const [k,f] of list.entries()){try{const r=/\.(pdf|png|jpe?g|webp)$/i.test(f.name)?await scanDoc(f,next.files,li[k]||li[0]):await readFile(f);if(!r)continue;for(const x of r.rows){const y=x.d.slice(0,4);news[y]=(news[y]||0)+1}const it={...r,id:'f'+Date.now().toString(36)+n};if(r.scan)next.files.push({...it,src:r.who});else join(next.files,it);n++;if(!many)li[k].className='ok'}catch(e){errs.push([f.name,/[A-Z].*\.$/.test(e.message||'')&&!/undefined|null/.test(e.message)?e.message:"This file couldn't be read. Try the CSV version."]);if(!many)li[k].className='no'}if(!many)await wait(60)}
- if(many)li[0].className='ok';await wait(200);busy=false;if(errs.length)track('file-failed');if(n){track('got-own-receipt');last=was;S=next;year=Object.keys(news).sort((a,b)=>news[b]-news[a]||b-a)[0]||'';pick='';og=-1;wp='all';wk='';grp='';look=false;shown=10;persist();all();go('spending');print();tell(`Added ${n} ${n>1?'files':'file'}.`,true)}else{hero();if(S.sample)go('intro');$(S.sample?'fail':'oops').scrollIntoView({block:'center'})}
+ if(many)li[0].className='ok';await wait(200);busy=false;if(errs.length)track('file-failed');if(n){$('list').hidden=true;review.setAttribute('aria-expanded','false');track('got-own-receipt');last=was;S=next;year=Object.keys(news).sort((a,b)=>news[b]-news[a]||b-a)[0]||'';pick='';og=-1;wp='all';wk='';grp='';look=false;shown=10;persist();all();go('spending');print();tell(`Added ${n} ${n>1?'files':'file'}.`,true)}else{hero();if(S.sample)go('intro');$(S.sample?'fail':'oops').scrollIntoView({block:'center'})}
  dim.classList.remove('on')}
 for(const id of ['drop','change','useOwn','pickFile'])$(id).onclick=()=>$('file').click();$('manageFiles').onclick=()=>{$('got').dataset.open='1';hero();go('intro');$('got').scrollIntoView({block:'center'})};$('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
 let depth=0;const isFile=e=>[...(e.dataTransfer?.types||[])].includes('Files'),off=()=>{depth=0;document.body.classList.remove('over')};
@@ -378,8 +401,26 @@ $('year').onchange=$('year2').onchange=e=>{const top=e.target.id==='year2';year=
 $('whole').onclick=()=>show('all',og);
 let ready=false,rt;const cue=()=>$('down').classList.toggle('on',ready&&document.body.dataset.at==='spending'&&V.T.length>0&&$('months').getBoundingClientRect().top>innerHeight-90);addEventListener('scroll',cue,{passive:true});addEventListener('resize',cue);$('down').onclick=()=>{const m=$('months');m.tabIndex=-1;m.style.outline='none';m.focus({preventScroll:true});m.scrollIntoView()};
 const print=()=>{const p=$('proof');p.classList.remove('print');void p.offsetWidth;p.classList.add('print');const s=$('stage'),l=s.firstElementChild;s.classList.remove('duo');s.style.setProperty('--mid',Math.max(0,(s.clientWidth-l.offsetWidth)/2)+'px');void s.offsetWidth;s.classList.add('duo');ready=false;cue();clearTimeout(rt);rt=setTimeout(()=>{ready=true;cue()},1500)};const go=p=>{if(location.hash==='#'+p)route();else location.hash=p};
-function route(){const id=location.hash.slice(1),p=id==='spending'||id==='feedback'?id:'intro',was=document.body.dataset.at;document.body.dataset.at=p;if(was!==p)track('/'+p,false);if(p==='spending'&&S.sample)track('saw-sample');if(id==='files')track('opened-bank-steps');cue();for(const l of document.querySelectorAll('[data-nav]'))l.dataset.nav===p?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');if(p==='spending'&&was!==p&&V.T){months();watch();print()}if(['files','private'].includes(id))$(id).scrollIntoView();else scrollTo({top:0,behavior:'instant'})}
-addEventListener('hashchange',route);const fixer=()=>{$('list').hidden=false;$('list').scrollIntoView()};$('shut').onclick=()=>{$('list').hidden=true;$('watch').scrollIntoView({block:'end'})};
+function route(){const id=location.hash.slice(1),p=id==='spending'||id==='feedback'?id:'intro',was=document.body.dataset.at;document.body.dataset.at=p;if(p!=='spending'){$('list').hidden=true;review.setAttribute('aria-expanded','false')}if(was!==p)track('/'+p,false);if(p==='spending'&&S.sample)track('saw-sample');if(id==='files')track('opened-bank-steps');cue();for(const l of document.querySelectorAll('[data-nav]'))l.dataset.nav===p?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');if(p==='spending'&&was!==p&&V.T){months();watch();print()}if(['files','private'].includes(id))$(id).scrollIntoView();else scrollTo({top:0,behavior:'instant'})}
+addEventListener('hashchange',route);const review=$('reviewPurchases')
+const fixer=()=>{
+ $('list').hidden=false
+ review.setAttribute('aria-expanded','true')
+ $('q').focus({preventScroll:true})
+ $('list').scrollIntoView({block:'start'})
+}
+review.onclick=()=>{
+ $('q').value=''
+ look=false
+ setG('')
+ fixer()
+}
+$('shut').onclick=()=>{
+ $('list').hidden=true
+ review.setAttribute('aria-expanded','false')
+ review.focus({preventScroll:true})
+ review.scrollIntoView({block:'center'})
+}
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};$('hm').value=today();$('hn').onchange=()=>{const v=$('hn').value.trim();if(v){const c=sort(v,'')[1];$('hc').value=[...$('hc').options].some(o=>o.value===c)?c:'Not sorted'}};
 $('hand').onsubmit=e=>{e.preventDefault();const n=$('hn').value.trim(),a=Math.round(+$('ha').value*100)/100,d=$('hm').value;if(!n||!(a>0)||!d)return;const h={id:'h'+Date.now(),n,c:$('hc').value,a,d};act(()=>{if(S.sample){S=blank();pick='';og=-1;wp='all';wk=''}S.hand=[...S.hand,h];year=d.slice(0,4)},`Added ${n}, ${cents(a)} in cash.`);$('hn').value=$('ha').value='';$('hn').focus()};
 $('keepdev').onchange=e=>{keepOn=e.target.checked;if(keepOn)track('remembered');if(!persist()){keepOn=e.target.checked=false;tell("This browser doesn't allow saving here.")}else tell(keepOn?S.sample?'Your numbers will be remembered once you add a file.':'Remembered on this device.':'Not saved on this device anymore.')};

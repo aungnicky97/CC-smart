@@ -80,7 +80,7 @@ input[type=text],input[type=search],input[type=number],select{height:46px;paddin
 #exportBox select{padding:7px;border-radius:9px}
 #exportBox input{accent-color:#174735}
 #exportBox button{margin:4px}
-</style><link rel="stylesheet" href="intro.css?v=1141"></head><body data-at="intro">
+</style><link rel="stylesheet" href="intro.css?v=115"></head><body data-at="intro">
 
 <style>
 .hero{overflow-x:clip;background:var(--mint);padding:0 max(5vw,18px) clamp(36px,4vw,60px);transition:background .2s}.hero .in{max-width:1240px}
@@ -161,7 +161,7 @@ nav{display:flex;align-items:center;gap:30px;padding:22px 0;font-size:18px;font-
 @media(max-width:560px){.g{grid-template-columns:minmax(0,1fr) auto 18px;gap:4px 10px;padding:10px 0}.g .m{grid-column:1/-1;grid-row:2}}
 </style>
 <section class="band" id="months"><div class="in"><div class="top"><div><h2>Month by month</h2><p class="lead">Press a month, then a kind of spending, to see every dollar in it.</p></div><div class="pickers"><button type="button" class="btn alt" id="whole" aria-pressed="false">Whole year</button><select id="year" aria-label="Year"></select></div></div>
-<div id="bars" class="bars"></div><div id="detail" class="detail"></div></div></section>
+<div id="bars" class="bars"></div><div id="detail" class="detail"></div><button type="button" id="reviewPurchases" aria-controls="list" aria-expanded="false">Review purchases →</button></div></section>
 
 <style>
 #watch{background:var(--soft)}#watch .g:hover{background:var(--mint)}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,6vw,88px);align-items:start}
@@ -169,7 +169,7 @@ nav{display:flex;align-items:center;gap:30px;padding:22px 0;font-size:18px;font-
 .g>b small{display:block;font-weight:400;font-size:13px;color:var(--dim)}.g>strong small{display:block;font-weight:400;font-size:13px;color:var(--dim)}#watch .g{grid-template-columns:200px minmax(0,1fr) 124px 20px;padding:8px 0}.up{color:#b0402c!important;font-weight:600}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){#watch .g{grid-template-columns:minmax(0,1fr) auto 18px;padding:10px 0}.tabs button{padding:14px}}
 </style>
-<section class="band" id="watch"><div class="in"><div class="top"><div><h2>Two things to keep an eye on</h2><p class="lead">Press a month to see its charges, or a name to see every charge from that place.</p></div><button type="button" class="btn alt" id="wwhole" aria-pressed="true">Whole year</button></div>
+<section class="band" id="watch"><div class="in"><div class="top"><div><h2>Bills &amp; big purchases</h2><p class="lead">Press a month to see its charges, or a name to see every charge from that place.</p></div><button type="button" class="btn alt" id="wwhole" aria-pressed="true">Whole year</button></div>
 <div class="tabs" role="tablist"><button type="button" role="tab" id="t-rec" aria-controls="wpanel"></button><button type="button" role="tab" id="t-one" aria-controls="wpanel"></button></div>
 <div id="wpanel" role="tabpanel"><div id="wbars" class="bars"></div><div id="wdetail" class="detail"></div></div></div></section>
 
@@ -179,7 +179,7 @@ nav{display:flex;align-items:center;gap:30px;padding:22px 0;font-size:18px;font-
 summary{cursor:pointer;font-weight:600;padding:14px 0}
 @media(max-width:700px){.find{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr) auto 44px;gap:6px 10px}.row select{grid-column:1/-1;grid-row:2}}
 </style>
-<section class="band" id="list" hidden><div class="in"><div class="top" style="margin:0"><h2>Fix a purchase</h2><button type="button" class="btn alt" id="shut">Close</button></div><p class="lead">Change a name or category once and every purchase from that place follows.</p>
+<section class="band" id="list" hidden><div class="in"><div class="top" style="margin:0"><h2>Review &amp; edit purchases</h2><button type="button" class="btn alt" id="shut">Close</button></div><p class="lead">Change a name or category once and every purchase from that place follows.</p>
 <div class="find"><input type="search" id="q" placeholder="Find a purchase" aria-label="Find a purchase"><select id="grp" aria-label="Kind of spending"></select><button type="button" class="btn alt" id="look" aria-pressed="false">Needs a look</button></div>
 <div id="rows"></div><button type="button" class="btn alt" id="more" style="margin-top:18px">Show more</button>
 </div></section>
@@ -388,5 +388,5 @@ window.trackReady=()=>{while(wait.length)go(wait.shift())}}
 <script src="read.js?v=25"></script>
 <script src="feedback.js?v=25"></script>
 <script src="roast-config.js"></script>
-<script src="app.js?v=114"></script>
+<script src="app.js?v=115"></script>
 </body></html>
