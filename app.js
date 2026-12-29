@@ -214,9 +214,9 @@ function overview(){
  })
  $('kind').textContent=S.sample?'Sample data':'Your data'
  $('rangeLabel').textContent=S.sample?'November 2026':V.label
- $('tour').textContent=S.sample?'Full year demo':'My spending'
+ document.querySelectorAll('[data-demo]').forEach(e=>e.textContent=S.sample?'Try the demo':'My spending')
  $('drop').textContent=S.sample?'See my spending →':'Add statements →'
- $('pickFile').textContent=S.sample?'Use my statement':'Add statements'
+ $('pickFile').textContent=S.sample?'Get started':'Add statements'
  $('amount11').textContent=money(S.sample?2000:V.total)
  $('amount11').style.setProperty('--sum-size',Math.min(16,102/$('amount11').textContent.length)+'cqw')
  const total=sum(data,x=>Math.max(0,x.value))
@@ -413,7 +413,7 @@ let busy=false;async function take(list,into){if(!list.length||busy)return;busy=
  for(const [k,f] of list.entries()){try{const r=/\.(pdf|png|jpe?g|webp)$/i.test(f.name)?await scanDoc(f,next.files,li[k]||li[0]):await readFile(f);if(!r)continue;for(const x of r.rows){const y=x.d.slice(0,4);news[y]=(news[y]||0)+1}const it={...r,id:'f'+Date.now().toString(36)+n};if(r.scan)next.files.push({...it,src:r.who,...(target?{who:target.who}:{})});else{join(next.files,it,into);if(target?.scan){const x=next.files.find(y=>y.id===it.id);if(x)x.who=target.who}}n++;if(!many)li[k].className='ok'}catch(e){errs.push([f.name,/[A-Z].*\.$/.test(e.message||'')&&!/undefined|null/.test(e.message)?e.message:"This file couldn't be read. Try the CSV version."]);if(!many)li[k].className='no'}if(!many)await wait(60)}
  if(many)li[0].className='ok';await wait(200);busy=false;if(errs.length)track('file-failed');if(n){$('list').hidden=true;review.setAttribute('aria-expanded','false');track('got-own-receipt');last=was;S=next;year=Object.keys(news).sort((a,b)=>news[b]-news[a]||b-a)[0]||'';pick='';og=-1;wp='all';wk='';grp='';look=false;shown=10;persist();all();go('spending');print();const more=count()-before;tell(target?more>0?`Updated ${target.who}. ${more} new ${more===1?'purchase':'purchases'}.`:`${target.who} was already up to date.`:`Added ${n} ${n>1?'files':'file'}.`,true)}else{hero();if(S.sample)go('intro');$(S.sample?'fail':'oops').scrollIntoView({block:'center'})}
  dim.classList.remove('on')}
-for(const id of ['drop','change','useOwn','pickFile'])$(id).onclick=()=>$('file').click();$('newer').onchange=e=>{take([...e.target.files],$('newer').dataset.id);e.target.value=''};$('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
+for(const id of ['drop','change','useOwn'])$(id).onclick=()=>$('file').click();$('newer').onchange=e=>{take([...e.target.files],$('newer').dataset.id);e.target.value=''};$('file').onchange=e=>{take([...e.target.files]);e.target.value=''};
 let depth=0;const isFile=e=>[...(e.dataTransfer?.types||[])].includes('Files'),off=()=>{depth=0;document.body.classList.remove('over')};
 addEventListener('dragenter',e=>{if(isFile(e)){depth++;document.body.classList.add('over')}});addEventListener('dragleave',e=>{if(isFile(e)&&--depth<=0)off()});addEventListener('dragover',e=>{if(isFile(e))e.preventDefault()});addEventListener('drop',e=>{if(isFile(e)){e.preventDefault();off();take([...e.dataTransfer.files])}});
 $('back').onclick=()=>{last=S;S={...blank(),sample:true,files:sample(),hand:sampleCash()};errs=[];year=pick=grp='';og=-1;look=false;try{localStorage.removeItem(KEY)}catch{}all();tell('Cleared.',true)};
@@ -454,4 +454,21 @@ if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: red
 }
 const start=()=>{try{const s=localStorage.getItem(KEY);if(s){S={...blank(),...JSON.parse(s)};const mv=l=>(l||[]).map(r=>({...r,c:moveCat(r.c,r.n)}));S.files=S.files.map(f=>({...f,rows:mv(f.rows),out:mv(f.out)}));S.hand=mv(S.hand);S.rules=Object.fromEntries(Object.entries(S.rules).map(([n,c])=>[n,c in CATS?c:MOVED[c]||'Not sorted']));keepOn=$('keepdev').checked=true;if(!location.hash)history.replaceState(null,'','#spending')}}catch{}guide();all();route()};
 start();
+
+// ---- Get started: people without a file get help finding it instead of an empty file picker
+{const box=$('startBox'),shut=()=>box.close()
+$('pickFile').onclick=()=>{if(!S.sample)return $('file').click();track('get-started');box.showModal()}
+box.querySelector('.shutX').onclick=shut
+box.onclick=e=>{if(e.target===box)shut()}
+$('haveFile').onclick=()=>{shut();$('file').click()}
+$('helpFile').onclick=()=>{shut();go('files')}}
+// ---- the opening: three views that take turns until someone picks one
+{const ways=[...document.querySelectorAll('.ways button')],views=ways.map((_,i)=>$('view'+i)),wrap=document.querySelector('.opening'),panel=$('panel11');let at=0,turns=0,x0=null
+const pick=i=>{at=(i+3)%3;ways.forEach((w,k)=>{const on=k===at;w.setAttribute('aria-selected',on);w.tabIndex=on?0:-1});views.forEach((v,k)=>{v.classList.toggle('on',k===at);v.inert=k!==at})}
+const hold=()=>wrap.classList.add('held')
+ways.forEach((w,i)=>{w.onclick=()=>{hold();pick(i)};w.lastChild.addEventListener('animationend',()=>{if(++turns>=6)hold();pick(at+1)})
+ w.onkeydown=e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();hold();pick(at+d);ways[at].focus()}}})
+panel.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')x0=e.clientX});panel.addEventListener('pointerup',e=>{if(x0===null)return;const d=e.clientX-x0;x0=null;if(Math.abs(d)>40){hold();pick(at+(d<0?1:-1))}});panel.addEventListener('pointercancel',()=>x0=null)
+if('IntersectionObserver' in window)new IntersectionObserver(e=>wrap.classList.toggle('away',!e[0].isIntersecting)).observe(panel)
+pick(0)}
 }
