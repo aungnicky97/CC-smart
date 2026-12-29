@@ -56,8 +56,7 @@ Then open `http://localhost:8000`. AI roasts only work on the live site, so you 
 | File | What it does |
 |---|---|
 | `index.html` | The page and most of its styles |
-| `opening.css` | Styles for the top bar and the opening |
-| `intro.css` | Styles for the demo, statements list and buttons |
+| `intro.css` | Styles for the intro, statements list and buttons |
 | `app.js` | The receipt, charts, categories list and roasts |
 | `read.js` | Reads statements, sorts purchases and avoids double counting |
 | `pdf.js` | Reads PDF files, loaded only when needed |
